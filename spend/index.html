@@ -114,8 +114,13 @@
       <div><h2>This month by screen / feature</h2><div class="card"><table id="features"></table></div></div>
     </div>
 
-    <h2>Top cost drivers this month</h2>
-    <div class="card" id="drivers"></div>
+    <div class="top" style="align-items:center;margin-top:28px">
+      <h2 style="margin:0">Top cost drivers</h2>
+      <select id="driverRange" aria-label="Cost drivers period">
+        <option value="day">Today</option><option value="week">This week (Mon–Sun)</option><option value="month" selected>This month</option>
+      </select>
+    </div>
+    <div class="card" id="drivers" style="margin-top:10px"></div>
 
     <h2>Google’s actual bill</h2>
     <div class="card sub" id="billed"></div>
@@ -215,6 +220,7 @@ async function load() {
 
 function agg() {
   const byDay = new Map(), byWeek = new Map(), byMonth = new Map(), sku = new Map(), feat = new Map();
+  const skuDay = new Map(), skuWeek = new Map(); // for "Top cost drivers" by day / week
   const add = (m, k, r) => { const a = m.get(k) || { calls: 0, cost: 0 }; a.calls += r.calls; a.cost += r.cost; m.set(k, a); };
   const thisMonth = monthOf(nyDay());
   let cache = 0;
@@ -224,11 +230,14 @@ function agg() {
     add(byDay, r.day, r); add(byWeek, weekStart(r.day), r); add(byMonth, m, r);
     if (!sku.has(m)) sku.set(m, new Map()); if (!feat.has(m)) feat.set(m, new Map());
     add(sku.get(m), r.sku, r); add(feat.get(m), r.feature, r);
+    const w = weekStart(r.day);
+    if (!skuDay.has(r.day)) skuDay.set(r.day, new Map()); if (!skuWeek.has(w)) skuWeek.set(w, new Map());
+    add(skuDay.get(r.day), r.sku, r); add(skuWeek.get(w), r.sku, r);
   }
   const afterFree = (m) => [...(sku.get(m) || new Map())].reduce((t, [k, v]) => {
     const p = PRICES[k]; return t + (p ? Math.max(0, v.calls - p[1]) * p[0] / 1000 : v.cost);
   }, 0);
-  return { byDay, byWeek, byMonth, sku, feat, cache, afterFree };
+  return { byDay, byWeek, byMonth, sku, feat, skuDay, skuWeek, cache, afterFree };
 }
 
 function render() {
@@ -266,11 +275,14 @@ function render() {
   $('skus').innerHTML = table(a.sku.get(mo), true);
   $('features').innerHTML = table(a.feat.get(mo), false);
 
-  const drivers = [...(a.sku.get(mo) || new Map())].sort((x, y) => y[1].cost - x[1].cost).slice(0, 3);
+  const dr = $('driverRange').value;
+  const drMap = dr === 'day' ? a.skuDay.get(today) : dr === 'week' ? a.skuWeek.get(wk) : a.sku.get(mo);
+  const drWord = dr === 'day' ? 'today' : dr === 'week' ? 'this week' : 'this month';
+  const drivers = [...(drMap || new Map())].sort((x, y) => y[1].cost - x[1].cost).slice(0, 3);
   $('drivers').innerHTML = drivers.length ? drivers.map(([k, v], i) => {
     const f = FINDINGS[k];
     return `<div class="driver"><b>${i + 1}. ${esc(k)} · ${money(v.cost)} (${v.calls.toLocaleString()} calls)</b><p>${f ? f[1] : 'See the findings doc.'}</p><a href="${DOC}#${f ? f[0] : ''}" target="_blank" rel="noopener">Open the finding ›</a></div>`;
-  }).join('') : '<p class="sub">Nothing logged yet this month.</p>';
+  }).join('') : `<p class="sub">Nothing logged yet ${drWord}.</p>`;
 
   $('billed').textContent = billed.length
     ? `Google bill loaded through ${billed[billed.length - 1].usage_date}. Compare “After free” with “Google bill” above; a big gap means the price table or logging needs a look.`
@@ -404,6 +416,7 @@ $('cal').onclick = (e) => {
   if (nav) { calMonth = addMonths(`${calMonth}-01`, Number(nav)).slice(0, 7); drawCalendar(); }
   else if (d) { customStart = d; $('cal').classList.add('hidden'); render(); }
 };
+$('driverRange').onchange = () => render();
 $('unit').onchange = (e) => { unit = e.target.value; which = unit === 'week' ? 'trailing7' : ''; render(); };
 $('which').onchange = (e) => {
   if (e.target.value === 'custom') return;
