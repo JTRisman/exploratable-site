@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Google spend – Exploratable admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<!--
+  Admin-only dashboard: estimated Google API spend from public.google_api_calls.
+  The page itself is public, but it shows nothing until an Exploratable ADMIN signs in:
+  the database functions google_spend_daily() / google_billed_daily() refuse everyone else.
+  config.js (Supabase URL + publishable key — public values) is written by
+  scripts/publish-site.sh from .env.local; it is not committed to the app repo.
+  Prices: keep PRICES below in sync with supabase/functions/_shared/google-prices.ts.
+-->
+<style>
+  :root { --bg:#FFF7EF; --card:#fff; --text:#2B1D16; --muted:#8A776B; --line:#F1E6DB;
+          --green:#1E7F4F; --soft:#E1EBFD; --blue:#1D4FC2; --red:#B42318; --alt:#F6EEE6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Nunito, system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { margin:0 0 4px; font-size:28px; font-weight:800; }
+  h2 { font-size:18px; font-weight:800; margin:28px 0 10px; }
+  .sub { color:var(--muted); font-size:14px; }
+  .banner { background:var(--soft); color:var(--blue); border-radius:14px; padding:12px 14px; font-weight:600; font-size:14px; margin:14px 0; }
+  .card { background:var(--card); border-radius:20px; padding:16px 18px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; }
+  .tile .label { color:var(--muted); font-weight:700; font-size:13px; }
+  .tile .value { font-size:30px; font-weight:800; margin:2px 0; }
+  .tile .chg { font-size:13px; font-weight:700; color:var(--muted); }
+  .up { color:var(--red) !important; } .down { color:var(--green) !important; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width: 760px) { .two { grid-template-columns:1fr; } }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:right; color:var(--muted); font-size:12px; font-weight:800; padding:8px 6px; border-bottom:1px solid var(--line); }
+  td { text-align:right; padding:9px 6px; border-bottom:1px solid var(--line); font-weight:700; }
+  th:first-child, td:first-child { text-align:left; }
+  tr:last-child td { border-bottom:none; }
+  td .note { display:block; font-weight:600; color:var(--muted); font-size:12px; }
+  .bars { display:flex; flex-direction:column; gap:6px; }
+  .bar { display:grid; grid-template-columns:110px 1fr 80px; align-items:center; gap:10px; font-size:13px; font-weight:700; }
+  .bar .lbl { color:var(--muted); }
+  .track { background:var(--alt); border-radius:6px; height:14px; overflow:hidden; }
+  .fill { background:var(--green); height:14px; border-radius:6px; }
+  .bar .amt { text-align:right; }
+  .seg { display:inline-flex; background:#EFE5DA; border-radius:999px; padding:3px; margin-bottom:10px; }
+  .seg button { border:0; background:transparent; font:inherit; font-weight:800; font-size:13px; padding:6px 14px; border-radius:999px; color:var(--muted); cursor:pointer; }
+  .seg button.on { background:#fff; color:var(--text); }
+  .driver { padding:12px 0; border-bottom:1px solid var(--line); }
+  .driver:last-child { border-bottom:none; }
+  .driver b { font-size:15px; } .driver p { margin:4px 0; color:var(--muted); font-size:14px; }
+  a { color:var(--green); font-weight:800; }
+  form { display:flex; flex-direction:column; gap:10px; max-width:360px; }
+  input { font:inherit; font-size:16px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:#fff; }
+  button.primary { font:inherit; font-weight:800; font-size:16px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:12px; cursor:pointer; }
+  .err { color:var(--red); font-weight:700; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+  .link { background:none; border:0; font:inherit; color:var(--green); font-weight:800; cursor:pointer; padding:0; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Google spend</h1>
+      <div class="sub">Exploratable · admin only · <span id="updated"></span></div>
+    </div>
+    <div id="who" class="sub"></div>
+  </div>
+  <div class="banner">These are <b>estimates</b> from the app’s own logs (table <code>google_api_calls</code>, logging since Nov 28, 2026) at Google’s list prices — not Google’s bill. “After free” subtracts each SKU’s free monthly calls. Google’s real charges appear in the “Google bill” column once the billing export is loaded.</div>
+
+  <section id="signin" class="card hidden">
+    <h2 style="margin-top:0">Sign in</h2>
+    <p class="sub">Use your Exploratable account (admins only). You stay signed in in this browser.</p>
+    <form id="form">
+      <input id="email" type="email" autocomplete="username" placeholder="Email" required>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+      <button class="primary" type="submit">Sign in</button>
+      <div id="formErr" class="err"></div>
+    </form>
+  </section>
+
+  <section id="dash" class="hidden">
+    <div id="err" class="err"></div>
+    <div class="grid" id="tiles"></div>
+
+    <h2>Spend over time</h2>
+    <div class="card">
+      <div class="seg" id="seg">
+        <button data-r="day" class="on">Days</button><button data-r="week">Weeks</button><button data-r="month">Months</button>
+      </div>
+      <div class="bars" id="bars"></div>
+    </div>
+
+    <h2>Billing periods (Google bills by calendar month)</h2>
+    <div class="card"><table id="months"></table></div>
+
+    <div class="two">
+      <div><h2>This month by Google SKU</h2><div class="card"><table id="skus"></table></div></div>
+      <div><h2>This month by screen / feature</h2><div class="card"><table id="features"></table></div></div>
+    </div>
+
+    <h2>Top cost drivers this month</h2>
+    <div class="card" id="drivers"></div>
+
+    <h2>Google’s actual bill</h2>
+    <div class="card sub" id="billed"></div>
+    <p class="sub" id="cache"></p>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// Keep in sync with supabase/functions/_shared/google-prices.ts (list price per 1,000; free calls per month).
+const PRICES = {
+  'Dynamic Maps': [7, 10000],
+  'Autocomplete Requests': [2.83, 10000],
+  'Place Details Essentials': [5, 10000],
+  'Place Details Pro': [17, 5000],
+  'Place Details Enterprise': [20, 1000],
+  'Text Search Essentials (IDs Only)': [0, Infinity],
+  'Text Search Pro': [32, 5000],
+};
+const DOC = 'https://github.com/JTRisman/exploremore/blob/main/docs/google-api-calls.md';
+const FINDINGS = {
+  'Place Details Pro': ['f1', 'F1 · Names/pins for every saved place, looked up again on every app launch. Look up only visible rows; keep pin locations 30 days.'],
+  'Place Details Enterprise': ['f2', 'F2 · The place page asks for hours + rating (Enterprise tier, only 1,000 free). Show the cached name first; hours/rating on tap.'],
+  'Autocomplete Requests': ['f3', 'F3 · Each pause while typing sends 4–9 lookups (distance circles). Use 2 circles.'],
+  'Text Search Pro': ['f4', 'F4 · Search / Search this area: $32 per 1,000; “Search this area” can run 2 searches.'],
+  'Dynamic Maps': ['f5', 'F5 · Every List → Map switch reloads the Google map. Keep it loaded.'],
+};
+
+const cfg = window.EXPLORATABLE || {};
+const sb = createClient(cfg.supabaseUrl, cfg.publishableKey);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const money = (n) => n >= 100 ? `$${n.toFixed(0)}` : n >= 1 ? `$${n.toFixed(2)}` : `$${n.toFixed(3)}`;
+function change(now, before) {
+  const d = now - before;
+  const p = before > 0 ? `${d >= 0 ? '+' : ''}${((d / before) * 100).toFixed(0)}%` : '—';
+  const cls = d > 0 ? 'up' : d < 0 ? 'down' : '';
+  return `<span class="${cls}">${d >= 0 ? '+' : '−'}${money(Math.abs(d))} (${p})</span>`;
+}
+const nyDay = (offset = 0) => new Date(Date.now() + offset * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+function weekStart(day) { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }
+const monthOf = (day) => day.slice(0, 7);
+const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+const shortDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+let rows = [], billed = [], range = 'day';
+
+// Layout check on this Mac only: http://localhost:8765/spend/?demo shows made-up numbers.
+function demo() {
+  const skus = [['Place Details Pro','places',2.4],['Place Details Enterprise','place-page',0.4],['Autocomplete Requests','explore',0.25],['Text Search Pro','explore',0.2],['Dynamic Maps','places',0.1]];
+  rows = [];
+  for (let i = 0; i < 70; i++) for (const [sku, feature, base] of skus) {
+    const cost = base * (0.5 + Math.random());
+    rows.push({ day: nyDay(-i), sku, feature, from_cache: false, calls: Math.round(cost / (PRICES[sku][0] || 1) * 1000), cost });
+  }
+  rows.push({ day: nyDay(), sku: 'Place Details Pro', feature: 'places', from_cache: true, calls: 412, cost: 0 });
+  $('dash').classList.remove('hidden');
+  $('updated').textContent = 'DEMO DATA';
+  render();
+}
+async function start() {
+  if (location.hostname === 'localhost' && location.search.includes('demo')) return demo();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return showSignIn();
+  $('who').innerHTML = `${esc(data.session.user.email)} · <button class="link" id="out">Sign out</button>`;
+  $('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  await load();
+}
+function showSignIn() { $('signin').classList.remove('hidden'); $('dash').classList.add('hidden'); }
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  $('formErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) { $('formErr').textContent = error.message; return; }
+  $('signin').classList.add('hidden');
+  start();
+};
+
+async function load() {
+  const s = new Date(); s.setMonth(s.getMonth() - 3, 1);
+  const since = s.toISOString().slice(0, 10);
+  const [spend, bill] = await Promise.all([
+    sb.rpc('google_spend_daily', { since }),
+    sb.rpc('google_billed_daily', { since }),
+  ]);
+  $('dash').classList.remove('hidden');
+  if (spend.error) { $('err').textContent = spend.error.message.includes('Admins') ? 'This account isn’t an Exploratable admin.' : spend.error.message; return; }
+  rows = (spend.data || []).map((r) => ({ ...r, calls: Number(r.calls), cost: Number(r.est_cost_usd) }));
+  billed = (bill.data || []).map((b) => ({ ...b, total: Number(b.cost_usd) + Number(b.credits_usd) }));
+  $('updated').textContent = `updated ${new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}`;
+  render();
+}
+
+function agg() {
+  const byDay = new Map(), byWeek = new Map(), byMonth = new Map(), sku = new Map(), feat = new Map();
+  const add = (m, k, r) => { const a = m.get(k) || { calls: 0, cost: 0 }; a.calls += r.calls; a.cost += r.cost; m.set(k, a); };
+  const thisMonth = monthOf(nyDay());
+  let cache = 0;
+  for (const r of rows) {
+    const m = monthOf(r.day);
+    if (r.from_cache) { if (m === thisMonth) cache += r.calls; continue; }
+    add(byDay, r.day, r); add(byWeek, weekStart(r.day), r); add(byMonth, m, r);
+    if (!sku.has(m)) sku.set(m, new Map()); if (!feat.has(m)) feat.set(m, new Map());
+    add(sku.get(m), r.sku, r); add(feat.get(m), r.feature, r);
+  }
+  const afterFree = (m) => [...(sku.get(m) || new Map())].reduce((t, [k, v]) => {
+    const p = PRICES[k]; return t + (p ? Math.max(0, v.calls - p[1]) * p[0] / 1000 : v.cost);
+  }, 0);
+  return { byDay, byWeek, byMonth, sku, feat, cache, afterFree };
+}
+
+function render() {
+  const a = agg();
+  const c = (m, k) => (m.get(k) || { cost: 0 }).cost;
+  const today = nyDay(), yday = nyDay(-1), dby = nyDay(-2), wk = weekStart(today), lwk = weekStart(nyDay(-7)), mo = monthOf(today);
+  const pm = new Date(); pm.setMonth(pm.getMonth() - 1, 15); const lastMo = pm.toISOString().slice(0, 7);
+  const tiles = [
+    ['Today', c(a.byDay, today), `vs yesterday ${change(c(a.byDay, today), c(a.byDay, yday))}`],
+    ['Yesterday', c(a.byDay, yday), `day over day ${change(c(a.byDay, yday), c(a.byDay, dby))}`],
+    ['This week (Mon–Sun)', c(a.byWeek, wk), `week over week ${change(c(a.byWeek, wk), c(a.byWeek, lwk))}`],
+    [monthName(mo), c(a.byMonth, mo), `after free calls ${money(a.afterFree(mo))} · vs last month ${change(c(a.byMonth, mo), c(a.byMonth, lastMo))}`],
+  ];
+  $('tiles').innerHTML = tiles.map(([l, v, s]) => `<div class="card tile"><div class="label">${l}</div><div class="value">${money(v)}</div><div class="chg">${s}</div></div>`).join('');
+
+  let series;
+  if (range === 'day') series = Array.from({ length: 30 }, (_, i) => { const k = nyDay(-29 + i); return [shortDay(k), c(a.byDay, k)]; });
+  else if (range === 'week') series = Array.from({ length: 12 }, (_, i) => { const k = weekStart(nyDay(-7 * (11 - i))); return [`wk of ${shortDay(k)}`, c(a.byWeek, k)]; });
+  else series = Array.from({ length: 4 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - (3 - i), 15); const k = d.toISOString().slice(0, 7); return [monthName(k), c(a.byMonth, k)]; });
+  const max = Math.max(0.0001, ...series.map((s) => s[1]));
+  $('bars').innerHTML = series.map(([l, v]) => `<div class="bar"><span class="lbl">${l}</span><div class="track"><div class="fill" style="width:${(v / max) * 100}%"></div></div><span class="amt">${money(v)}</span></div>`).join('');
+
+  const billedBy = new Map(); billed.forEach((b) => billedBy.set(monthOf(b.usage_date), (billedBy.get(monthOf(b.usage_date)) || 0) + b.total));
+  const months = [...a.byMonth.keys()].sort().reverse();
+  $('months').innerHTML = `<tr><th>Month</th><th>Calls</th><th>List price</th><th>After free</th><th>Google bill</th><th>Difference</th></tr>` +
+    (months.length ? months.map((m) => {
+      const est = a.afterFree(m), bill = billedBy.get(m);
+      return `<tr><td>${monthName(m)}</td><td>${a.byMonth.get(m).calls.toLocaleString()}</td><td>${money(a.byMonth.get(m).cost)}</td><td>${money(est)}</td><td>${bill == null ? '—' : money(bill)}</td><td>${bill == null ? '—' : change(bill, est)}</td></tr>`;
+    }).join('') : `<tr><td colspan="6">Nothing logged yet.</td></tr>`);
+
+  const table = (m, free) => {
+    const list = [...(m || new Map())].sort((x, y) => y[1].cost - x[1].cost || y[1].calls - x[1].calls);
+    if (!list.length) return `<tr><td>Nothing logged yet this month.</td></tr>`;
+    return `<tr><th>${free ? 'SKU' : 'Screen / feature'}</th><th>Calls</th><th>Est. cost</th></tr>` + list.map(([k, v]) => {
+      const p = PRICES[k];
+      const note = free && p ? `<span class="note">${p[1] === Infinity ? 'always free' : `${Math.min(100, v.calls / p[1] * 100).toFixed(0)}% of ${p[1].toLocaleString()} free calls · $${p[0]} per 1,000`}</span>` : '';
+      return `<tr><td>${esc(k)}${note}</td><td>${v.calls.toLocaleString()}</td><td>${money(v.cost)}</td></tr>`;
+    }).join('');
+  };
+  $('skus').innerHTML = table(a.sku.get(mo), true);
+  $('features').innerHTML = table(a.feat.get(mo), false);
+
+  const drivers = [...(a.sku.get(mo) || new Map())].sort((x, y) => y[1].cost - x[1].cost).slice(0, 3);
+  $('drivers').innerHTML = drivers.length ? drivers.map(([k, v], i) => {
+    const f = FINDINGS[k];
+    return `<div class="driver"><b>${i + 1}. ${esc(k)} · ${money(v.cost)} (${v.calls.toLocaleString()} calls)</b><p>${f ? f[1] : 'See the findings doc.'}</p><a href="${DOC}#${f ? f[0] : ''}" target="_blank" rel="noopener">Open the finding ›</a></div>`;
+  }).join('') : '<p class="sub">Nothing logged yet this month.</p>';
+
+  $('billed').textContent = billed.length
+    ? `Google bill loaded through ${billed[billed.length - 1].usage_date}. Compare “After free” with “Google bill” above; a big gap means the price table or logging needs a look.`
+    : 'Not connected yet. After the billing export is turned on and loaded (docs/google-billing-export.md), Google’s real monthly charges show in the “Google bill” column above.';
+  $('cache').textContent = `${a.cache.toLocaleString()} answers this month came from the app’s memory instead of Google (free).`;
+}
+
+$('seg').onclick = (e) => {
+  const r = e.target.dataset?.r; if (!r) return;
+  range = r; [...$('seg').children].forEach((b) => b.classList.toggle('on', b.dataset.r === r)); render();
+};
+setInterval(() => { if (!document.hidden && rows.length) load(); }, 5 * 60 * 1000);
+start();
+</script>
+</body>
+</html>
