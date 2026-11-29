@@ -39,15 +39,21 @@
   th:first-child, td:first-child { text-align:left; }
   tr:last-child td { border-bottom:none; }
   td .note { display:block; font-weight:600; color:var(--muted); font-size:12px; }
-  .bars { display:flex; flex-direction:column; gap:6px; }
-  .bar { display:grid; grid-template-columns:110px 1fr 80px; align-items:center; gap:10px; font-size:13px; font-weight:700; }
-  .bar .lbl { color:var(--muted); }
-  .track { background:var(--alt); border-radius:6px; height:14px; overflow:hidden; }
-  .fill { background:var(--green); height:14px; border-radius:6px; }
-  .bar .amt { text-align:right; }
-  .seg { display:inline-flex; background:#EFE5DA; border-radius:999px; padding:3px; margin-bottom:10px; }
-  .seg button { border:0; background:transparent; font:inherit; font-weight:800; font-size:13px; padding:6px 14px; border-radius:999px; color:var(--muted); cursor:pointer; }
-  .seg button.on { background:#fff; color:var(--text); }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; position:relative; }
+  select, .datebtn { font:inherit; font-weight:700; font-size:14px; padding:9px 12px; border-radius:12px; border:1.5px solid var(--line); background:#fff; color:var(--text); cursor:pointer; }
+  .badge { margin-left:auto; font-weight:800; font-size:15px; padding:6px 12px; border-radius:999px; background:var(--alt); }
+  .badge.up { color:var(--red); } .badge.down { color:var(--green); }
+  .legend { display:flex; gap:16px; font-size:13px; font-weight:700; color:var(--muted); margin-top:6px; flex-wrap:wrap; }
+  .legend span::before { content:''; display:inline-block; width:18px; height:0; border-top:3px solid var(--green); vertical-align:middle; margin-right:6px; }
+  .legend .prior::before { border-top:3px dashed #B7A99D; }
+  svg.chart { width:100%; height:auto; display:block; }
+  .cal { position:absolute; top:46px; z-index:5; background:#fff; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.18); padding:12px; width:280px; }
+  .cal .head { display:flex; align-items:center; justify-content:space-between; font-weight:800; margin-bottom:8px; }
+  .cal .head button { border:0; background:var(--alt); border-radius:10px; width:32px; height:32px; font-size:16px; cursor:pointer; }
+  .cal .grid7 { display:grid; grid-template-columns:repeat(7, 1fr); gap:2px; text-align:center; font-size:13px; }
+  .cal .dow { color:var(--muted); font-weight:800; font-size:11px; padding:4px 0; }
+  .cal .d { border:0; background:none; font:inherit; font-weight:700; padding:7px 0; border-radius:8px; cursor:pointer; }
+  .cal .d:hover { background:var(--alt); } .cal .d.today { color:var(--green); } .cal .d.future { color:#ccc; cursor:default; }
   .driver { padding:12px 0; border-bottom:1px solid var(--line); }
   .driver:last-child { border-bottom:none; }
   .driver b { font-size:15px; } .driver p { margin:4px 0; color:var(--muted); font-size:14px; }
@@ -89,10 +95,15 @@
 
     <h2>Spend over time</h2>
     <div class="card">
-      <div class="seg" id="seg">
-        <button data-r="day" class="on">Days</button><button data-r="week">Weeks</button><button data-r="month">Months</button>
+      <div class="controls">
+        <select id="unit" aria-label="Period type"><option value="week">Week</option><option value="month">Month</option><option value="year">Year</option></select>
+        <select id="which" aria-label="Which period"></select>
+        <button class="datebtn" id="datebtn" type="button">📅 Start date…</button>
+        <span class="badge" id="badge"></span>
+        <div class="cal hidden" id="cal"></div>
       </div>
-      <div class="bars" id="bars"></div>
+      <div id="chart"></div>
+      <div class="legend"><span id="lgCur">This period</span><span class="prior" id="lgPrior">Prior period</span></div>
     </div>
 
     <h2>Billing periods (Google bills by calendar month)</h2>
@@ -152,7 +163,9 @@ const monthOf = (day) => day.slice(0, 7);
 const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 const shortDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-let rows = [], billed = [], range = 'day';
+let rows = [], billed = [];
+// Spend-over-time chart state: unit (week/month/year) + which period (or a custom start date).
+let unit = 'week', which = 'trailing7', customStart = null, calMonth = null;
 
 // Layout check on this Mac only: http://localhost:8765/spend/?demo shows made-up numbers.
 function demo() {
@@ -186,7 +199,7 @@ $('form').onsubmit = async (e) => {
 };
 
 async function load() {
-  const s = new Date(); s.setMonth(s.getMonth() - 3, 1);
+  const s = new Date(); s.setFullYear(s.getFullYear() - 1, 0, 1); // Jan 1 last year (for Year vs prior year)
   const since = s.toISOString().slice(0, 10);
   const [spend, bill] = await Promise.all([
     sb.rpc('google_spend_daily', { since }),
@@ -231,12 +244,7 @@ function render() {
   ];
   $('tiles').innerHTML = tiles.map(([l, v, s]) => `<div class="card tile"><div class="label">${l}</div><div class="value">${money(v)}</div><div class="chg">${s}</div></div>`).join('');
 
-  let series;
-  if (range === 'day') series = Array.from({ length: 30 }, (_, i) => { const k = nyDay(-29 + i); return [shortDay(k), c(a.byDay, k)]; });
-  else if (range === 'week') series = Array.from({ length: 12 }, (_, i) => { const k = weekStart(nyDay(-7 * (11 - i))); return [`wk of ${shortDay(k)}`, c(a.byWeek, k)]; });
-  else series = Array.from({ length: 4 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - (3 - i), 15); const k = d.toISOString().slice(0, 7); return [monthName(k), c(a.byMonth, k)]; });
-  const max = Math.max(0.0001, ...series.map((s) => s[1]));
-  $('bars').innerHTML = series.map(([l, v]) => `<div class="bar"><span class="lbl">${l}</span><div class="track"><div class="fill" style="width:${(v / max) * 100}%"></div></div><span class="amt">${money(v)}</span></div>`).join('');
+  renderChart(a);
 
   const billedBy = new Map(); billed.forEach((b) => billedBy.set(monthOf(b.usage_date), (billedBy.get(monthOf(b.usage_date)) || 0) + b.total));
   const months = [...a.byMonth.keys()].sort().reverse();
@@ -270,10 +278,138 @@ function render() {
   $('cache').textContent = `${a.cache.toLocaleString()} answers this month came from the app’s memory instead of Google (free).`;
 }
 
-$('seg').onclick = (e) => {
-  const r = e.target.dataset?.r; if (!r) return;
-  range = r; [...$('seg').children].forEach((b) => b.classList.toggle('on', b.dataset.r === r)); render();
+
+// ---------------------------------------------------------------------
+// Spend over time: this period (green line) vs the period before (dashed gray), with
+// WoW / MoM / YoY change. Weeks Mon–Sun, calendar months, calendar years; "Trailing 7 Days";
+// or any start date from the calendar. The % compares only the days that have happened so far
+// in both periods (fair for an unfinished week/month/year).
+// ---------------------------------------------------------------------
+const D = (s) => new Date(`${s}T12:00:00Z`);
+const iso = (d) => d.toISOString().slice(0, 10);
+const addDays = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+const addMonths = (s, n) => { const d = D(s); const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, last)); return iso(d); };
+const fmtDay = (s) => D(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** {start, end (exclusive), prevStart, prevEnd, points: 'day'|'month', label, code} */
+function period() {
+  const today = nyDay();
+  if (customStart) {
+    const start = customStart;
+    const end = unit === 'week' ? addDays(start, 7) : unit === 'month' ? addMonths(start, 1) : addMonths(start, 12);
+    const prevStart = unit === 'week' ? addDays(start, -7) : unit === 'month' ? addMonths(start, -1) : addMonths(start, -12);
+    return { start, end, prevStart, prevEnd: start, points: unit === 'year' ? 'month' : 'day', label: `${unit[0].toUpperCase() + unit.slice(1)} from ${fmtDay(start)}` };
+  }
+  if (unit === 'week') {
+    if (which === 'trailing7') { const start = addDays(today, -6); return { start, end: addDays(today, 1), prevStart: addDays(start, -7), prevEnd: start, points: 'day', label: 'Trailing 7 days' }; }
+    return { start: which, end: addDays(which, 7), prevStart: addDays(which, -7), prevEnd: which, points: 'day', label: `Week of ${fmtDay(which)}` };
+  }
+  if (unit === 'month') { const start = `${which}-01`; return { start, end: addMonths(start, 1), prevStart: addMonths(start, -1), prevEnd: start, points: 'day', label: monthName(which) }; }
+  const start = `${which}-01-01`;
+  return { start, end: `${Number(which) + 1}-01-01`, prevStart: `${Number(which) - 1}-01-01`, prevEnd: start, points: 'month', label: which };
+}
+
+function buildOptions() {
+  const today = nyDay();
+  let opts = [];
+  if (unit === 'week') {
+    opts.push(['trailing7', 'Trailing 7 Days']);
+    let w = weekStart(today);
+    for (let i = 0; i < 26; i++) { opts.push([w, `${fmtDay(w)} – ${fmtDay(addDays(w, 6))}${i === 0 ? ' (this week)' : ''}`]); w = addDays(w, -7); }
+  } else if (unit === 'month') {
+    let m = `${monthOf(today)}-01`;
+    for (let i = 0; i < 18; i++) { opts.push([m.slice(0, 7), monthName(m.slice(0, 7)) + (i === 0 ? ' (this month)' : '')]); m = addMonths(m, -1); }
+  } else {
+    const y = Number(today.slice(0, 4));
+    for (let i = 0; i < 3; i++) opts.push([String(y - i), String(y - i) + (i === 0 ? ' (this year)' : '')]);
+  }
+  if (customStart) opts.unshift(['custom', `From ${fmtDay(customStart)} (custom)`]);
+  if (!customStart && !opts.some(([v]) => v === which)) which = opts[0][0];
+  $('which').innerHTML = opts.map(([v, l]) => `<option value="${v}" ${(customStart ? v === 'custom' : v === which) ? 'selected' : ''}>${esc(l)}</option>`).join('');
+}
+
+function seriesFor(a, start, end, points) {
+  const today = nyDay();
+  const out = [];
+  if (points === 'day') {
+    for (let d = start; d < end; d = addDays(d, 1)) out.push({ key: d, label: fmtDay(d), v: d > today ? null : (a.byDay.get(d)?.cost ?? 0) });
+  } else {
+    for (let m = start; m < end; m = addMonths(m, 1)) { const k = m.slice(0, 7); out.push({ key: k, label: D(m).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }), v: m > today ? null : (a.byMonth.get(k)?.cost ?? 0) }); }
+  }
+  return out;
+}
+
+function renderChart(a) {
+  buildOptions();
+  const p = period();
+  const cur = seriesFor(a, p.start, p.end, p.points);
+  const prev = seriesFor(a, p.prevStart, p.prevEnd, p.points);
+  const n = Math.max(cur.length, prev.length);
+  // Fair comparison: only points that have happened in the current period.
+  const done = cur.filter((x) => x.v !== null).length;
+  const sum = (xs) => xs.slice(0, done).reduce((t, x) => t + (x.v ?? 0), 0);
+  const nowSum = sum(cur), prevSum = sum(prev);
+  const code = p.label === 'Trailing 7 days' || unit === 'week' ? 'WoW' : unit === 'month' ? 'MoM' : 'YoY';
+  const pct = prevSum > 0 ? ((nowSum - prevSum) / prevSum) * 100 : null;
+  const badge = $('badge');
+  badge.className = 'badge' + (pct === null ? '' : pct > 0 ? ' up' : pct < 0 ? ' down' : '');
+  badge.textContent = `${money(nowSum)} · ${code} ${pct === null ? '—' : `${pct >= 0 ? '+' : ''}${pct.toFixed(0)}%`}`;
+  $('lgCur').textContent = `${p.label}: ${money(nowSum)}`;
+  $('lgPrior').textContent = `Prior period (same ${done} ${p.points === 'day' ? 'days' : 'months'}): ${money(prevSum)}`;
+
+  const W = 820, H = 280, L = 56, R = 16, T = 16, B = 40;
+  const max = Math.max(0.01, ...cur.map((x) => x.v ?? 0), ...prev.map((x) => x.v ?? 0)) * 1.15;
+  const x = (i) => L + (n <= 1 ? 0 : (i * (W - L - R)) / (n - 1));
+  const y = (v) => T + (H - T - B) * (1 - v / max);
+  const path = (xs) => xs.map((pt, i) => (pt.v === null ? null : `${x(i)},${y(pt.v)}`)).filter(Boolean).join(' ');
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
+  const every = Math.ceil(n / 10);
+  const svg = [
+    `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spend over time">`,
+    ...ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#F1E6DB"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#8A776B">${money(t)}</text>`),
+    ...cur.map((pt, i) => (i % every === 0 || i === n - 1) ? `<text x="${x(i)}" y="${H - 14}" text-anchor="middle" font-size="11" fill="#8A776B">${esc(pt.label)}</text>` : ''),
+    `<polyline points="${path(prev)}" fill="none" stroke="#B7A99D" stroke-width="2.5" stroke-dasharray="6 5"/>`,
+    `<polyline points="${path(cur)}" fill="none" stroke="#1E7F4F" stroke-width="3"/>`,
+    ...cur.map((pt, i) => pt.v === null ? '' : `<circle cx="${x(i)}" cy="${y(pt.v)}" r="3.5" fill="#1E7F4F"><title>${esc(pt.label)}: ${money(pt.v)}</title></circle>`),
+    `</svg>`,
+  ].join('');
+  $('chart').innerHTML = svg;
+}
+
+function drawCalendar() {
+  const cal = $('cal');
+  const m = calMonth; // 'YYYY-MM'
+  const first = D(`${m}-01`);
+  const startDow = (first.getUTCDay() + 6) % 7; // Monday first
+  const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const today = nyDay();
+  let cells = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<div class="dow">${d}</div>`).join('');
+  cells += '<div></div>'.repeat(startDow);
+  for (let d = 1; d <= days; d++) {
+    const k = `${m}-${String(d).padStart(2, '0')}`;
+    const fut = k > today;
+    cells += `<button class="d${k === today ? ' today' : ''}${fut ? ' future' : ''}" data-d="${k}" ${fut ? 'disabled' : ''}>${d}</button>`;
+  }
+  cal.innerHTML = `<div class="head"><button data-nav="-1" aria-label="Earlier month">‹</button><span>${monthName(m)}</span><button data-nav="1" aria-label="Later month">›</button></div><div class="grid7">${cells}</div>`;
+}
+$('datebtn').onclick = () => {
+  const cal = $('cal');
+  if (!cal.classList.contains('hidden')) { cal.classList.add('hidden'); return; }
+  calMonth = (customStart ?? nyDay()).slice(0, 7);
+  drawCalendar();
+  cal.classList.remove('hidden');
 };
+$('cal').onclick = (e) => {
+  const nav = e.target.dataset?.nav, d = e.target.dataset?.d;
+  if (nav) { calMonth = addMonths(`${calMonth}-01`, Number(nav)).slice(0, 7); drawCalendar(); }
+  else if (d) { customStart = d; $('cal').classList.add('hidden'); render(); }
+};
+$('unit').onchange = (e) => { unit = e.target.value; which = unit === 'week' ? 'trailing7' : ''; render(); };
+$('which').onchange = (e) => {
+  if (e.target.value === 'custom') return;
+  customStart = null; which = e.target.value; render();
+};
+
 setInterval(() => { if (!document.hidden && rows.length) load(); }, 5 * 60 * 1000);
 start();
 </script>
