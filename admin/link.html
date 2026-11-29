@@ -40,7 +40,9 @@ const sb = createClient(cfg.supabaseUrl, cfg.publishableKey, { auth: { persistSe
 const WHAT = { hours_approve: ['Approve', 'go', 'Everyone will see these hours.', 'hours'],
                hours_reject: ['Reject', 'no', 'The suggested hours won’t be used.', 'hours'],
                report_apply: ['Apply', 'go', 'The fix is made in our place list.', 'report'],
-               report_dismiss: ['Dismiss', 'no', 'Nothing changes.', 'report'] };
+               report_dismiss: ['Dismiss', 'no', 'Nothing changes.', 'report'],
+               newplace_approve: ['Approve', 'go', 'Everyone will be able to find it.', 'newplace'],
+               newplace_reject: ['Reject', 'no', 'It stays in their list, just not on the map.', 'newplace'] };
 const KINDS = { closed: 'closed for good', temp_closed: 'temporarily closed', location: 'wrong location',
                 name_address: 'wrong name or address', not_food: 'not a restaurant or bar', duplicate: 'listed twice' };
 async function start() {
@@ -50,9 +52,15 @@ async function start() {
   if (data.expired) { m.innerHTML = '<h1>Link expired</h1><p>Use Admin tools → Place reports in the app.</p>'; return; }
   const [label, cls, what, area] = WHAT[data.action] || ['Do it', 'go', '', ''];
   const thing = area === 'report' ? `the report “${esc(KINDS[data.kind] || data.kind)}”` : 'hours';
+  const heading = area === 'newplace'
+    ? `${esc(label)} ${esc(data.place_name || 'this place')}?`
+    : `${esc(label)} ${thing} for ${esc(data.place_name || 'this place')}?`;
+  const sub = area === 'newplace'
+    ? `${esc(data.place_address || '')}${data.place_address ? ' · ' : ''}added by @${esc(data.username || '?')}. ${esc(what)}`
+    : `Sent by @${esc(data.username || '?')}. ${esc(what)}`;
   m.innerHTML = `<div class="k">Exploratable · Admin</div>
-    <h1>${esc(label)} ${thing} for ${esc(data.place_name || 'this place')}?</h1>
-    <p>Sent by @${esc(data.username || '?')}. ${esc(what)}</p>
+    <h1>${heading}</h1>
+    <p>${sub}</p>
     <button class="${cls}" id="b">${esc(label)}</button>
     <p class="small">This link works once.</p>`;
   document.getElementById('b').onclick = async () => {
@@ -63,7 +71,11 @@ async function start() {
         ? `${esc(data.place_name || 'The place')} shows the new hours now. @${esc(data.username || '?')} gets a thank-you in their Activity.`
         : r === 'report_apply'
           ? `Fixed. @${esc(data.username || '?')} gets a thank-you in their Activity.`
-          : 'Done — nothing changes.'}</p>`;
+          : r === 'newplace_approve'
+            ? `${esc(data.place_name || 'The place')} is live for everyone. @${esc(data.username || '?')} gets a thank-you in their Activity.`
+            : r === 'newplace_reject'
+              ? 'Rejected. It stays in their list, just not on the map.'
+              : 'Done — nothing changes.'}</p>`;
   };
 }
 start();
