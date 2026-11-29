@@ -37,16 +37,21 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<'
 const token = new URLSearchParams(location.search).get('t') || '';
 const cfg = window.EXPLORATABLE;
 const sb = createClient(cfg.supabaseUrl, cfg.publishableKey, { auth: { persistSession: false } });
-const WHAT = { hours_approve: ['Approve', 'go', 'Everyone will see these hours.'],
-               hours_reject: ['Reject', 'no', 'The suggested hours won’t be used.'] };
+const WHAT = { hours_approve: ['Approve', 'go', 'Everyone will see these hours.', 'hours'],
+               hours_reject: ['Reject', 'no', 'The suggested hours won’t be used.', 'hours'],
+               report_apply: ['Apply', 'go', 'The fix is made in our place list.', 'report'],
+               report_dismiss: ['Dismiss', 'no', 'Nothing changes.', 'report'] };
+const KINDS = { closed: 'closed for good', temp_closed: 'temporarily closed', location: 'wrong location',
+                name_address: 'wrong name or address', not_food: 'not a restaurant or bar', duplicate: 'listed twice' };
 async function start() {
   const { data, error } = await sb.rpc('admin_link_peek', { p_token: token });
   if (error || !data) { m.innerHTML = '<h1>Link not found</h1><p>It may have been copied wrong.</p>'; return; }
   if (data.used) { m.innerHTML = '<h1>Already done</h1><p>This link was used already (or the other choice was picked).</p>'; return; }
   if (data.expired) { m.innerHTML = '<h1>Link expired</h1><p>Use Admin tools → Place reports in the app.</p>'; return; }
-  const [label, cls, what] = WHAT[data.action] || ['Do it', 'go', ''];
+  const [label, cls, what, area] = WHAT[data.action] || ['Do it', 'go', '', ''];
+  const thing = area === 'report' ? `the report “${esc(KINDS[data.kind] || data.kind)}”` : 'hours';
   m.innerHTML = `<div class="k">Exploratable · Admin</div>
-    <h1>${esc(label)} hours for ${esc(data.place_name || 'this place')}?</h1>
+    <h1>${esc(label)} ${thing} for ${esc(data.place_name || 'this place')}?</h1>
     <p>Sent by @${esc(data.username || '?')}. ${esc(what)}</p>
     <button class="${cls}" id="b">${esc(label)}</button>
     <p class="small">This link works once.</p>`;
@@ -56,7 +61,9 @@ async function start() {
     m.innerHTML = `<div class="done">✓</div><h1 style="text-align:center">Done</h1>
       <p style="text-align:center">${r === 'hours_approve'
         ? `${esc(data.place_name || 'The place')} shows the new hours now. @${esc(data.username || '?')} gets a thank-you in their Activity.`
-        : 'Rejected — nothing changes.'}</p>`;
+        : r === 'report_apply'
+          ? `Fixed. @${esc(data.username || '?')} gets a thank-you in their Activity.`
+          : 'Done — nothing changes.'}</p>`;
   };
 }
 start();
