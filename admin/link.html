@@ -48,7 +48,7 @@ const WHAT = { hours_approve: ['Approve', 'go', 'Everyone will see these hours.'
                report_dismiss: ['Dismiss', 'no', 'Nothing changes.', 'report'],
                newplace_approve: ['Approve', 'go', 'Everyone will be able to find it.', 'newplace'],
                newplace_reject: ['Reject', 'no', 'It stays in their list, just not on the map.', 'newplace'] };
-const KINDS = { closed: 'closed for good', temp_closed: 'temporarily closed', location: 'wrong location',
+const KINDS = { closed: 'closed for good', temp_closed: 'temporarily closed', location: 'pin in wrong place',
                 name_address: 'wrong name or address', not_food: 'not a restaurant or bar', duplicate: 'listed twice' };
 async function start() {
   const { data, error } = await sb.rpc('admin_link_peek', { p_token: token });
