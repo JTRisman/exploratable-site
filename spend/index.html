@@ -78,6 +78,7 @@
   </div>
   <div class="banner">These are <b>estimates</b> from the app’s own logs (table <code>google_api_calls</code>, logging since Nov 28, 2026) at Google’s list prices — not Google’s bill. “After free” subtracts each SKU’s free monthly calls. Google’s real charges appear in the “Google bill” column once the billing export is loaded.</div>
 
+  <section id="mfa" class="card hidden"></section>
   <section id="signin" class="card hidden">
     <h2 style="margin-top:0">Sign in</h2>
     <p class="sub">Use your Exploratable account (admins only). You stay signed in in this browser.</p>
@@ -131,6 +132,7 @@
 <script src="config.js"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { adminCodeStep } from '../shared/admin-code.js';
 
 // Keep in sync with supabase/functions/_shared/google-prices.ts (list price per 1,000; free calls per month).
 const PRICES = {
@@ -191,6 +193,8 @@ async function start() {
   if (!data.session) return showSignIn();
   $('who').innerHTML = `${esc(data.session.user.email)} · <button class="link" id="out">Sign out</button>`;
   $('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  // 2-step sign-in: admins type their 6-digit code (2026-12-01).
+  if (!(await adminCodeStep(sb, $('mfa')))) { $('dash').classList.remove('hidden'); $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
   await load();
 }
 function showSignIn() { $('signin').classList.remove('hidden'); $('dash').classList.add('hidden'); }

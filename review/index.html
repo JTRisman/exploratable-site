@@ -85,6 +85,7 @@
     <div id="who" class="sub"></div>
   </div>
 
+  <section id="mfa" class="card hidden"></section>
   <section id="signin" class="card hidden">
     <h2 style="margin-top:0">Sign in</h2>
     <p class="sub">Use your Exploratable email and password (admins only). You stay signed in on this browser.</p>
@@ -119,6 +120,7 @@
 <script src="../spend/config.js"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { adminCodeStep } from '../shared/admin-code.js';
 const cfg = window.EXPLORATABLE || {};
 const sb = createClient(cfg.supabaseUrl, cfg.publishableKey);
 const $ = (id) => document.getElementById(id);
@@ -393,9 +395,11 @@ async function start() {
   $('who').innerHTML = `${esc(data.session.user.email)} · <button class="link" id="out" type="button">Sign out</button>`;
   $('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
   $('list').classList.remove('hidden');
-  // A normal (non-admin) account gets an empty list from the database: say so instead.
-  const { data: isAdmin } = await sb.rpc('is_app_admin');
-  if (isAdmin === false) { $('err').textContent = 'This account isn’t an Exploratable admin.'; render(); return; }
+  // 2-step sign-in: admins type their 6-digit code (2026-12-01). Non-admins are told so.
+  $('list').classList.add('hidden');
+  const ok = await adminCodeStep(sb, $('mfa'));
+  $('list').classList.remove('hidden');
+  if (!ok) { $('err').textContent = 'This account isn’t an Exploratable admin.'; render(); return; }
   await loadList();
 }
 $('form').onsubmit = async (e) => {
