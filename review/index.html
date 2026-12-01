@@ -13,6 +13,7 @@
   The page is public, but shows nothing until an Exploratable ADMIN signs in: the database
   functions admin_review_list() / admin_resolve_overrides() refuse everyone else.
   Uses ../spend/config.js (Supabase URL + publishable key, written by scripts/publish-site.sh).
+  Undo: the 5 most recent Keep/Take clicks, one at a time (admin_review_undo).
   Layout check on this Mac only: http://localhost:8765/review/?demo
 -->
 <style>
@@ -35,6 +36,8 @@
   .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
   .chip { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:7px 12px; font-weight:700; font-size:14px; }
   .chip.on { background:var(--text); color:#fff; border-color:var(--text); }
+  .chip.undo { margin-left:auto; }
+  .chip:disabled { opacity:.4; cursor:default; }
   .item { background:var(--card); border-radius:18px; padding:14px 16px; margin-bottom:10px; display:grid; grid-template-columns:28px 1fr; gap:10px; }
   .item.sel { outline:2px solid var(--green); }
   .item input[type=checkbox] { width:22px; height:22px; margin-top:2px; accent-color:var(--green); }
@@ -86,6 +89,7 @@
     <div class="bar">
       <button class="chip" id="selAll" type="button">Select all shown</button>
       <span class="sub" id="count"></span>
+      <button class="chip undo" id="undo" type="button" disabled>↶ Undo</button>
     </div>
     <div id="items"></div>
   </section>
@@ -111,6 +115,8 @@ const FIELD = { name:'Name', street:'Street', locality:'Town', postcode:'ZIP', l
 const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
 
 let items = [], field = 'all', selected = new Set();
+// Undo: up to the 5 most recent clicks, one at a time (the database keeps the log; demo keeps it here).
+let undoLeft = 0, demoStack = [];
 const key = (r) => `${r.catalog_id}|${r.field}`;
 const ago = (iso) => { if (!iso) return ''; const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d < 1 ? 'today' : d === 1 ? '1 day' : `${d} days`; };
 
@@ -163,6 +169,9 @@ function render() {
   });
   $('items').querySelectorAll('button[data-a]').forEach((b) => b.onclick = () => resolve([b.dataset.k], b.dataset.a === 'keep'));
   $('selAll').textContent = shown.length && shown.every((r) => selected.has(key(r))) ? 'Unselect all shown' : 'Select all shown';
+  $('undo').disabled = undoLeft === 0;
+  $('undo').textContent = undoLeft ? `↶ Undo (${undoLeft})` : '↶ Undo';
+  $('undo').title = undoLeft ? 'Put back your most recent Keep/Take for another look' : 'Nothing to undo';
   $('tray').classList.toggle('hidden', selected.size === 0);
   $('trayN').textContent = `${selected.size} selected`;
 }
@@ -189,9 +198,37 @@ async function resolve(keys, keep) {
     if (error) { $('err').textContent = error.message; return; }
   }
   const done = new Set(keys);
+  if (DEMO) { demoStack.push(items.filter((r) => done.has(key(r)))); demoStack = demoStack.slice(-5); undoLeft = demoStack.length; }
+  else await refreshUndo();
   items = items.filter((r) => !done.has(key(r)));
   keys.forEach((k) => selected.delete(k));
   toast(`${keys.length} ${keep ? 'kept as ours' : 'updated to theirs'}`);
+  render();
+}
+
+async function refreshUndo() {
+  const { data } = await sb.rpc('admin_review_undo_count');
+  undoLeft = Number(data) || 0;
+}
+
+$('undo').onclick = async () => {
+  if (!undoLeft) return;
+  if (DEMO) {
+    const back = demoStack.pop() || [];
+    items = [...back, ...items]; undoLeft = demoStack.length;
+    toast(`${back.length} back for review`); render(); return;
+  }
+  $('undo').disabled = true;
+  const { data, error } = await sb.rpc('admin_review_undo');
+  if (error) { $('err').textContent = error.message; render(); return; }
+  await loadList();
+  toast(`${data} back for review`);
+};
+
+async function loadList() {
+  const [{ data: rows, error }] = await Promise.all([sb.rpc('admin_review_list'), refreshUndo()]);
+  if (error) { $('err').textContent = error.message; return; }
+  items = rows || [];
   render();
 }
 
@@ -213,14 +250,11 @@ async function start() {
   if (!data.session) { $('signin').classList.remove('hidden'); $('list').classList.add('hidden'); return; }
   $('who').innerHTML = `${esc(data.session.user.email)} · <button class="link" id="out" type="button">Sign out</button>`;
   $('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-  const { data: rows, error } = await sb.rpc('admin_review_list');
   $('list').classList.remove('hidden');
-  if (error) { $('err').textContent = error.message.includes('admin') ? 'This account isn’t an Exploratable admin.' : error.message; return; }
-  items = rows || [];
   // A normal (non-admin) account gets an empty list from the database: say so instead.
   const { data: isAdmin } = await sb.rpc('is_app_admin');
-  if (isAdmin === false) { $('err').textContent = 'This account isn’t an Exploratable admin.'; items = []; }
-  render();
+  if (isAdmin === false) { $('err').textContent = 'This account isn’t an Exploratable admin.'; render(); return; }
+  await loadList();
 }
 $('form').onsubmit = async (e) => {
   e.preventDefault(); $('formErr').textContent = '';
