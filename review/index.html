@@ -74,8 +74,10 @@
   .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:84px; background:var(--green); color:#fff; padding:10px 16px; border-radius:999px; font-weight:800; }
   a { color:var(--green); font-weight:800; }
 </style>
+<link rel="stylesheet" href="../shared/portal.css">
 </head>
 <body>
+<header id="portal-nav"></header>
 <main>
   <div class="top">
     <div>
@@ -119,10 +121,10 @@
 
 <script src="../spend/config.js"></script>
 <script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { mountNav, portalClient } from '../shared/portal.js';
 import { adminCodeStep } from '../shared/admin-code.js';
 const cfg = window.EXPLORATABLE || {};
-const sb = createClient(cfg.supabaseUrl, cfg.publishableKey);
+const sb = portalClient();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const FIELD = { name:'Name', street:'Street', locality:'Town', postcode:'ZIP', location:'Map spot',
@@ -389,11 +391,11 @@ function demo() {
 }
 
 async function start() {
+  mountNav('review', null);
   if (DEMO) return demo();
   const { data } = await sb.auth.getSession();
   if (!data.session) { $('signin').classList.remove('hidden'); $('list').classList.add('hidden'); return; }
-  $('who').innerHTML = `${esc(data.session.user.email)} · <button class="link" id="out" type="button">Sign out</button>`;
-  $('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  mountNav('review', data.session.user.email);
   $('list').classList.remove('hidden');
   // 2-step sign-in: admins type their 6-digit code (2026-12-01). Non-admins are told so.
   $('list').classList.add('hidden');

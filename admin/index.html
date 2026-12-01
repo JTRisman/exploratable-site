@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Overview – Exploratable admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/portal.css">
+<!--
+  Admin portal home (2026-12-01): what needs you + how the app is doing (our own analytics,
+  admin_analytics()). Admins only: email + password, then the 6-digit code (12 h).
+  Uses ../spend/config.js (Supabase URL + publishable key, written by scripts/publish-site.sh).
+  Layout check on this Mac only: http://localhost:8765/admin/?demo
+-->
+<style>
+  :root { --bg:#FFF7EF; --card:#fff; --text:#2B1D16; --muted:#8A776B; --line:#F1E6DB;
+          --green:#1E7F4F; --greenSoft:#E3F1E8; --red:#B42318; --redSoft:#FDECEA; --alt:#F6EEE6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Nunito, system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); }
+  h1 { margin:0 0 2px; font-size:28px; font-weight:900; }
+  h2 { margin:28px 0 10px; font-size:18px; font-weight:900; }
+  .sub { color:var(--muted); font-size:14px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+  .card { background:var(--card); border-radius:20px; padding:16px 18px; }
+  .hidden { display:none !important; }
+  form { display:flex; flex-direction:column; gap:10px; max-width:360px; }
+  input[type=email], input[type=password] { font:inherit; font-size:16px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:#fff; }
+  button { font:inherit; cursor:pointer; }
+  .primary { font-weight:800; font-size:16px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:12px 18px; }
+  .err { color:var(--red); font-weight:700; }
+  .seg { display:flex; background:#EFE5DA; border-radius:12px; padding:3px; }
+  .seg button { border:0; background:none; font-weight:800; font-size:14px; padding:7px 14px; border-radius:9px; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:#fff; color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .grid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); }
+  .tile { background:var(--card); border-radius:18px; padding:14px 16px; display:flex; flex-direction:column; gap:2px; text-decoration:none; color:inherit; min-width:0; }
+  .tile .v { font-size:28px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .tile .k { font-weight:800; font-size:14px; }
+  .tile .h { color:var(--muted); font-size:12.5px; font-weight:600; }
+  .need { border:2px solid transparent; }
+  .need.on { border-color:#F4B8B1; background:var(--redSoft); }
+  .need.on .v { color:var(--red); }
+  .need .state { font-size:12px; font-weight:800; color:var(--green); }
+  .need.on .state { color:var(--red); }
+  a.tile:hover { outline:2px solid var(--line); }
+  .charts { display:grid; gap:10px; grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  @media (max-width:700px) { .charts { grid-template-columns:1fr; } }
+  .chart { background:var(--card); border-radius:20px; padding:14px 16px 10px; position:relative; min-width:0; }
+  .chart .ct { font-weight:900; font-size:15px; }
+  .chart .cs { color:var(--muted); font-size:12.5px; font-weight:700; margin-bottom:6px; }
+  .chart svg { display:block; width:100%; height:150px; overflow:visible; }
+  .chart .plot { position:relative; padding-left:30px; }
+  .chart .ymax, .chart .y0 { position:absolute; left:0; color:var(--muted); font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .chart .ymax { top:0; } .chart .y0 { bottom:-6px; }
+  .chart .x { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; font-weight:700; padding-left:30px; margin-top:4px; }
+  .chart .grid line { stroke:var(--line); }
+  .tip { position:absolute; pointer-events:none; background:var(--text); color:#fff; font-size:12.5px; font-weight:800; padding:5px 9px; border-radius:9px; white-space:nowrap; transform:translate(-50%, -110%); }
+  .two { display:grid; gap:10px; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; padding:6px 0; }
+  td { padding:7px 0; border-top:1px solid var(--line); }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; width:70px; }
+  td .bar { height:6px; border-radius:3px; background:var(--greenSoft); margin-top:4px; overflow:hidden; }
+  td .bar i { display:block; height:100%; background:var(--green); border-radius:3px; }
+  .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
+</style>
+</head>
+<body>
+<header id="portal-nav"></header>
+<main>
+  <section id="mfa" class="card hidden"></section>
+  <section id="signin" class="card hidden">
+    <h1 style="font-size:24px">Exploratable admin</h1>
+    <p class="sub">Sign in with your Exploratable email and password (admins only). You stay signed in on this browser, on every admin page.</p>
+    <form id="form">
+      <input id="email" type="email" autocomplete="username" placeholder="Email" required>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+      <button class="primary" type="submit">Sign in</button>
+      <div id="formErr" class="err"></div>
+    </form>
+  </section>
+
+  <section id="dash" class="hidden">
+    <div class="top">
+      <div><h1>Overview</h1><div class="sub" id="updated"></div></div>
+      <div class="seg" role="group" aria-label="Period">
+        <button type="button" data-days="7">7 days</button>
+        <button type="button" data-days="30" aria-pressed="true">30 days</button>
+        <button type="button" data-days="90">90 days</button>
+      </div>
+    </div>
+    <div id="err" class="err"></div>
+
+    <h2>Needs you</h2>
+    <div class="grid" id="needs"></div>
+
+    <h2>People</h2>
+    <div class="grid" id="kpis"></div>
+
+    <h2>Day by day</h2>
+    <div class="charts" id="charts"></div>
+
+    <h2>What people use</h2>
+    <div class="two">
+      <div class="card"><b>Screens</b><div class="sub">Times opened · different people</div><table id="screens"></table></div>
+      <div class="card"><b>Actions</b><div class="sub">Times done · different people</div><table id="features"></table></div>
+    </div>
+    <p class="foot">Counted from the app’s own usage log (screens opened, app opens, saves, ratings, friend requests, invites), plus sign-ups and saved places. Never what people type, their location or notes. Usage records are deleted after 90 days. Days are New York days. “Active” = opened the app, or saved or rated something. Screen and app-open counts start Dec 1, 2026, with the app update that records them.</p>
+  </section>
+</main>
+<script src="../spend/config.js"></script>
+<script type="module">
+import { mountNav, portalClient } from '../shared/portal.js';
+import { adminCodeStep } from '../shared/admin-code.js';
+const sb = portalClient();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
+let days = 30, data = null, email = '';
+
+const SCREENS = {
+  '/': 'Places', '/find': 'Explore', '/plan': 'Plan', '/friends': 'Friends', '/place': 'Place page',
+  '/user': 'Someone’s profile', '/profile': 'Profile', '/rate': 'Rate 5', '/rate-list': 'Places to rate',
+  '/tags': 'My labels', '/my-occasions': 'My shortcuts', '/occasion': 'Edit a shortcut', '/shortcuts-edit': 'Edit shortcuts',
+  '/import': 'Import from Google Maps', '/add-place': 'Add a place', '/visit': 'Add a visit', '/tour': 'Tour',
+  '/about': 'About & credits', '/admin-tools': 'Admin tools', '/community': 'Help others find spots',
+  '/blocked': 'Blocked people', '/report': 'Report someone', '/report-place': 'Report wrong info', '/hours': 'Send hours',
+  '/feedback': 'Send feedback', '/not-on-map': 'Not on the map yet', '/maps-app': 'Directions app',
+};
+const ACTIONS = {
+  place_saved: 'Saved a place', place_rated: 'Rated a place', label_created: 'Made a #label',
+  friend_request_sent: 'Sent a friend request', friend_request_accepted: 'Accepted a friend request',
+  friend_request_declined: 'Declined a friend request', invite_shared: 'Shared their invite',
+  rate_popup_shown: '“How was it?” shown', rate_popup_rated: 'Rated in “How was it?”', rate_popup_havent_been: '“Haven’t been” tapped',
+  rate_banner_shown: 'Rate banner shown', rate_banner_tapped: 'Rate banner tapped', rate_banner_closed: 'Rate banner closed',
+  rate_row_rated: 'Rated from a Places row', rate5_started: 'Started Rate 5', rate5_finished: 'Finished Rate 5',
+  rate_five_popup_shown: 'Rate 5 pop-up shown', rate_five_popup_closed: 'Rate 5 pop-up closed',
+  shortcut_on: 'Used a shortcut', price_filter: 'Used the price filter',
+};
+
+function needTile(n, label, help, href) {
+  const on = n > 0;
+  const tag = href ? 'a' : 'div';
+  return `<${tag} class="tile need${on ? ' on' : ''}"${href ? ` href="${href}"` : ''}>
+    <span class="v">${fmt(n)}</span><span class="k">${esc(label)}</span>
+    <span class="state">${on ? esc(help) : '✓ All clear'}</span></${tag}>`;
+}
+function kpi(v, label, help) {
+  return `<div class="tile"><span class="v">${v}</span><span class="k">${esc(label)}</span>${help ? `<span class="h">${esc(help)}</span>` : ''}</div>`;
+}
+
+// One-series bar chart (the title names the series; hover shows the day's number).
+function barChart(id, title, sub, series, key) {
+  const W = 600, H = 150, padL = 0, padB = 1, padT = 6;
+  const vals = series.map((d) => d[key] || 0);
+  const max = Math.max(1, ...vals);
+  const nice = max <= 4 ? max : Math.ceil(max / 5) * 5;
+  const n = vals.length, slot = (W - padL) / n, bw = Math.max(2, slot - 2);
+  const y = (v) => padT + (H - padT - padB) * (1 - v / nice);
+  const bars = vals.map((v, i) => {
+    const x = padL + i * slot + (slot - bw) / 2, top = y(v), h = Math.max(0, H - padB - top);
+    const r = Math.min(4, bw / 2, h);
+    const path = h > 0 ? `M${x},${H - padB} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${H - padB} Z` : '';
+    return `<path d="${path}" fill="#1E7F4F"/><rect x="${padL + i * slot}" y="0" width="${slot}" height="${H}" fill="transparent" data-i="${i}"/>`;
+  }).join('');
+  const lab = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const total = vals.reduce((a, b) => a + b, 0);
+  return `<div class="chart" id="${id}"><div class="ct">${esc(title)}</div><div class="cs">${esc(sub)} · ${fmt(total)} in ${n} days</div>
+    <div class="plot"><span class="ymax">${fmt(nice)}</span><span class="y0">0</span>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(title)} per day">
+      <g class="grid"><line x1="0" x2="${W}" y1="${y(nice)}" y2="${y(nice)}" vector-effect="non-scaling-stroke"/><line x1="0" x2="${W}" y1="${y(nice / 2)}" y2="${y(nice / 2)}" vector-effect="non-scaling-stroke"/><line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" vector-effect="non-scaling-stroke"/></g>
+      ${bars}
+    </svg></div>
+    <div class="x"><span>${lab(series[0].day)}</span><span>${lab(series[n - 1].day)}</span></div>
+    <div class="tip hidden"></div></div>`;
+}
+function wireTips(series, keyById) {
+  document.querySelectorAll('.chart').forEach((el) => {
+    const tip = el.querySelector('.tip'), key = keyById[el.id];
+    el.querySelectorAll('rect[data-i]').forEach((r) => {
+      r.addEventListener('mouseenter', () => {
+        const d = series[Number(r.dataset.i)];
+        tip.textContent = `${new Date(`${d.day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}: ${fmt(d[key])}`;
+        const box = r.getBoundingClientRect(), host = el.getBoundingClientRect();
+        tip.style.left = `${box.left - host.left + box.width / 2}px`;
+        tip.style.top = `${el.querySelector('svg').getBoundingClientRect().top - host.top + 10}px`;
+        tip.classList.remove('hidden');
+      });
+      r.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+    });
+  });
+}
+function table(rows, nameOf, aKey, aLabel) {
+  if (!rows.length) return '<tr><td class="sub">Nothing yet in this period.</td></tr>';
+  const max = Math.max(...rows.map((r) => r[aKey]));
+  return `<tr><th></th><th class="n">${aLabel}</th><th class="n">People</th></tr>` + rows.map((r) => `<tr>
+    <td>${esc(nameOf(r))}<div class="bar"><i style="width:${Math.round((r[aKey] / max) * 100)}%"></i></div></td>
+    <td class="n">${fmt(r[aKey])}</td><td class="n">${fmt(r.people)}</td></tr>`).join('');
+}
+
+function render() {
+  const d = data, t = d.totals, q = d.queues;
+  mountNav('overview', email, { review: q.review });
+  $('updated').textContent = DEMO ? 'DEMO DATA' : `Updated ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  $('needs').innerHTML = [
+    needTile(q.user_reports, 'Reports about people', 'Handle in the app: Admin tools → Reports'),
+    needTile(q.new_places, 'New places to approve', 'App: Admin tools → Place reports'),
+    needTile(q.place_reports, 'Wrong-info reports', 'App: Admin tools → Place reports'),
+    needTile(q.hours, 'Hours suggestions', 'App: Admin tools → Place reports'),
+    needTile(q.review, 'Place-data fixes', 'Open Place review →', '/review/'),
+    needTile(q.errors_1d, 'App errors today', 'App: Admin tools → Errors'),
+  ].join('');
+  const back = t.joined_period_2d ? `${Math.round((t.came_back / t.joined_period_2d) * 100)}%` : '–';
+  $('kpis').innerHTML = [
+    kpi(fmt(t.active_1d), 'Active today', 'last 24 hours'),
+    kpi(fmt(t.active_7d), 'Active this week', 'last 7 days'),
+    kpi(fmt(t.active_30d), 'Active this month', 'last 30 days'),
+    kpi(fmt(t.users), 'Accounts', `${fmt(t.signups_period)} new in ${d.days} days`),
+    kpi(back, 'Came back', `${fmt(t.came_back)} of ${fmt(t.joined_period_2d)} who joined used it again on a later day`),
+    kpi(fmt(t.friendships), 'Friendships', 'accepted connections'),
+    kpi(fmt(t.saves_period), 'Places saved', `in ${d.days} days · ${fmt(t.places_total)} all-time`),
+    kpi(fmt(t.ratings_period), 'Ratings', `in ${d.days} days`),
+  ].join('');
+  const s = d.daily;
+  $('charts').innerHTML =
+    barChart('c-active', 'Active people', 'Different people each day', s, 'active') +
+    barChart('c-signups', 'New accounts', 'Sign-ups each day', s, 'signups') +
+    barChart('c-saves', 'Places saved', 'Saves each day', s, 'saves') +
+    barChart('c-ratings', 'Ratings', 'Stars given each day', s, 'ratings');
+  wireTips(s, { 'c-active': 'active', 'c-signups': 'signups', 'c-saves': 'saves', 'c-ratings': 'ratings' });
+  $('screens').innerHTML = table(d.screens, (r) => SCREENS[r.screen] ?? r.screen, 'views', 'Opened');
+  $('features').innerHTML = table(d.features, (r) => ACTIONS[r.event] ?? r.event.replace(/_/g, ' '), 'times', 'Times');
+}
+
+async function load() {
+  $('err').textContent = '';
+  if (DEMO) { data = demoData(days); return render(); }
+  const { data: r, error } = await sb.rpc('admin_analytics', { p_days: days });
+  if (error) { $('err').textContent = error.message; return; }
+  data = r; render();
+}
+document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => {
+  days = Number(b.dataset.days);
+  document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  load();
+});
+
+async function start() {
+  mountNav('overview', null);
+  if (DEMO) { $('dash').classList.remove('hidden'); email = 'demo@example.com'; return load(); }
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) { $('signin').classList.remove('hidden'); return; }
+  email = s.session.user.email;
+  mountNav('overview', email);
+  const ok = await adminCodeStep(sb, $('mfa'));
+  $('dash').classList.remove('hidden');
+  if (!ok) { $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
+  await load();
+}
+$('form').onsubmit = async (e) => {
+  e.preventDefault(); $('formErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) { $('formErr').textContent = error.message; return; }
+  $('signin').classList.add('hidden'); start();
+};
+
+function demoData(n) {
+  const daily = Array.from({ length: n }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (n - 1 - i));
+    const w = Math.round(6 + i * 0.4 + 4 * Math.sin(i / 2));
+    return { day: d.toISOString().slice(0, 10), active: w, signups: i % 3 ? 1 : 3, saves: w * 3, ratings: w * 2, opens: w * 2 };
+  });
+  return { days: n, daily,
+    totals: { users: 64, signups_period: 38, active_1d: 14, active_7d: 31, active_30d: 52, saves_period: 820, ratings_period: 540, friendships: 71, places_total: 2400, joined_period_2d: 35, came_back: 22 },
+    queues: { user_reports: 1, new_places: 3, place_reports: 0, hours: 2, review: 4, errors_1d: 0 },
+    screens: [['/',410,48],['/place',380,44],['/find',260,39],['/friends',150,30],['/plan',90,18],['/profile',60,25],['/rate',40,12]].map(([screen,views,people])=>({screen,views,people})),
+    features: [['place_saved',820,50],['place_rated',540,41],['friend_request_sent',60,28],['friend_request_accepted',48,25],['invite_shared',22,14],['label_created',30,12]].map(([event,times,people])=>({event,times,people})) };
+}
+start();
+</script>
+</body>
+</html>

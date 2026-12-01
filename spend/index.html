@@ -66,8 +66,10 @@
   .link { background:none; border:0; font:inherit; color:var(--green); font-weight:800; cursor:pointer; padding:0; }
   .hidden { display:none; }
 </style>
+<link rel="stylesheet" href="../shared/portal.css">
 </head>
 <body>
+<header id="portal-nav"></header>
 <main>
   <div class="top">
     <div>
@@ -131,7 +133,7 @@
 
 <script src="config.js"></script>
 <script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { mountNav, portalClient } from '../shared/portal.js';
 import { adminCodeStep } from '../shared/admin-code.js';
 
 // Keep in sync with supabase/functions/_shared/google-prices.ts (list price per 1,000; free calls per month).
@@ -154,7 +156,7 @@ const FINDINGS = {
 };
 
 const cfg = window.EXPLORATABLE || {};
-const sb = createClient(cfg.supabaseUrl, cfg.publishableKey);
+const sb = portalClient();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const money = (n) => n >= 100 ? `$${n.toFixed(0)}` : n >= 1 ? `$${n.toFixed(2)}` : `$${n.toFixed(3)}`;
@@ -188,11 +190,11 @@ function demo() {
   render();
 }
 async function start() {
+  mountNav('spend', null);
   if (location.hostname === 'localhost' && location.search.includes('demo')) return demo();
   const { data } = await sb.auth.getSession();
   if (!data.session) return showSignIn();
-  $('who').innerHTML = `${esc(data.session.user.email)} · <button class="link" id="out">Sign out</button>`;
-  $('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  mountNav('spend', data.session.user.email);
   // 2-step sign-in: admins type their 6-digit code (2026-12-01).
   if (!(await adminCodeStep(sb, $('mfa')))) { $('dash').classList.remove('hidden'); $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
   await load();
