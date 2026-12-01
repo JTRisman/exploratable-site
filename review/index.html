@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Place data review – Exploratable admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<!--
+  Admin-only review page (2026-11-30): places where the public data (Overture / Foursquare) now
+  disagrees with a fix we made. Keep ours / Take theirs, one at a time or several at once.
+  The page is public, but shows nothing until an Exploratable ADMIN signs in: the database
+  functions admin_review_list() / admin_resolve_overrides() refuse everyone else.
+  Uses ../spend/config.js (Supabase URL + publishable key, written by scripts/publish-site.sh).
+  Layout check on this Mac only: http://localhost:8765/review/?demo
+-->
+<style>
+  :root { --bg:#FFF7EF; --card:#fff; --text:#2B1D16; --muted:#8A776B; --line:#F1E6DB;
+          --green:#1E7F4F; --greenSoft:#E3F1E8; --blue:#2563EB; --blueSoft:#E1EBFD; --red:#B42318; --alt:#F6EEE6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Nunito, system-ui, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:24px 16px 120px; }
+  h1 { margin:0 0 4px; font-size:28px; font-weight:800; }
+  .sub { color:var(--muted); font-size:14px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .card { background:var(--card); border-radius:20px; padding:16px 18px; }
+  .hidden { display:none !important; }
+  form { display:flex; flex-direction:column; gap:10px; max-width:360px; }
+  input[type=email], input[type=password] { font:inherit; font-size:16px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:#fff; }
+  button { font:inherit; cursor:pointer; }
+  .primary { font-weight:800; font-size:16px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:12px 18px; }
+  .link { background:none; border:0; color:var(--green); font-weight:800; padding:0; }
+  .err { color:var(--red); font-weight:700; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .chip { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:7px 12px; font-weight:700; font-size:14px; }
+  .chip.on { background:var(--text); color:#fff; border-color:var(--text); }
+  .item { background:var(--card); border-radius:18px; padding:14px 16px; margin-bottom:10px; display:grid; grid-template-columns:28px 1fr; gap:10px; }
+  .item.sel { outline:2px solid var(--green); }
+  .item input[type=checkbox] { width:22px; height:22px; margin-top:2px; accent-color:var(--green); }
+  .name { font-weight:800; font-size:16px; }
+  .meta { color:var(--muted); font-size:13px; font-weight:600; }
+  .cmp { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+  @media (max-width:560px) { .cmp { grid-template-columns:1fr; } }
+  .box { border-radius:14px; padding:10px 12px; font-size:14px; word-break:break-word; }
+  .box .lbl { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; margin-bottom:2px; }
+  .ours { background:var(--greenSoft); } .ours .lbl { color:var(--green); }
+  .theirs { background:var(--blueSoft); } .theirs .lbl { color:var(--blue); }
+  .was { color:var(--muted); font-size:12px; margin-top:4px; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; }
+  .keep { background:var(--green); color:#fff; border:0; border-radius:999px; padding:9px 14px; font-weight:800; font-size:14px; }
+  .take { background:#fff; color:var(--blue); border:1.5px solid var(--blue); border-radius:999px; padding:8px 14px; font-weight:800; font-size:14px; }
+  .empty { text-align:center; padding:40px 18px; }
+  .tray { position:fixed; left:0; right:0; bottom:0; background:var(--text); color:#fff; padding:12px 16px; display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap; box-shadow:0 -6px 20px rgba(0,0,0,.15); }
+  .tray b { margin-right:6px; }
+  .tray .keep { background:#fff; color:var(--green); }
+  .tray .take { background:transparent; color:#fff; border-color:#fff; }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:84px; background:var(--green); color:#fff; padding:10px 16px; border-radius:999px; font-weight:800; }
+  a { color:var(--green); font-weight:800; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Place data review</h1>
+      <div class="sub">The public data now says something different from a fix we made. Keep ours, or take theirs.</div>
+    </div>
+    <div id="who" class="sub"></div>
+  </div>
+
+  <section id="signin" class="card hidden">
+    <h2 style="margin-top:0">Sign in</h2>
+    <p class="sub">Use your Exploratable email and password (admins only). You stay signed in on this browser.</p>
+    <form id="form">
+      <input id="email" type="email" autocomplete="username" placeholder="Email" required>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+      <button class="primary" type="submit">Sign in</button>
+      <div id="formErr" class="err"></div>
+    </form>
+  </section>
+
+  <section id="list" class="hidden">
+    <div id="err" class="err"></div>
+    <div class="bar" id="filters"></div>
+    <div class="bar">
+      <button class="chip" id="selAll" type="button">Select all shown</button>
+      <span class="sub" id="count"></span>
+    </div>
+    <div id="items"></div>
+  </section>
+</main>
+
+<div class="tray hidden" id="tray">
+  <b id="trayN"></b>
+  <button class="keep" id="bulkKeep" type="button">Keep ours</button>
+  <button class="take" id="bulkTake" type="button">Take theirs</button>
+  <button class="link" id="bulkClear" type="button" style="color:#fff">Clear</button>
+</div>
+<div class="toast hidden" id="toast"></div>
+
+<script src="../spend/config.js"></script>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const cfg = window.EXPLORATABLE || {};
+const sb = createClient(cfg.supabaseUrl, cfg.publishableKey);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const FIELD = { name:'Name', street:'Street', locality:'Town', postcode:'ZIP', location:'Map spot',
+  category:'Category', cuisine:'Cuisine', type:'Restaurant or bar', website:'Website', phone:'Phone', open:'Still open?' };
+const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
+
+let items = [], field = 'all', selected = new Set();
+const key = (r) => `${r.catalog_id}|${r.field}`;
+const ago = (iso) => { if (!iso) return ''; const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d < 1 ? 'today' : d === 1 ? '1 day' : `${d} days`; };
+
+function show(v, f) {
+  if (v === null || v === undefined) return '<i>(blank)</i>';
+  if (f === 'open') return v === 'gone from the source' ? 'Not in their list any more (closed?)' : 'Open';
+  if (f === 'location' && Array.isArray(v)) {
+    const [lat, lng] = v;
+    return `<a href="https://maps.apple.com/?ll=${lat},${lng}&q=Here" target="_blank" rel="noopener">${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)} ↗</a>`;
+  }
+  if (f === 'website' && typeof v === 'string') return `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
+  return esc(typeof v === 'string' ? v : JSON.stringify(v));
+}
+
+function render() {
+  const fields = [...new Set(items.map((r) => r.field))];
+  $('filters').innerHTML = ['all', ...fields].map((f) => {
+    const n = f === 'all' ? items.length : items.filter((r) => r.field === f).length;
+    return `<button class="chip ${f === field ? 'on' : ''}" data-f="${f}" type="button">${f === 'all' ? 'All' : esc(FIELD[f] ?? f)} · ${n}</button>`;
+  }).join('');
+  $('filters').querySelectorAll('button').forEach((b) => b.onclick = () => { field = b.dataset.f; render(); });
+  const shown = items.filter((r) => field === 'all' || r.field === field);
+  $('count').textContent = `${items.length} waiting`;
+  if (!items.length) {
+    $('items').innerHTML = '<div class="card empty"><b>All caught up.</b><div class="sub">Nothing to review. You get an email at 5 AM when there is.</div></div>';
+  } else {
+    $('items').innerHTML = shown.map((r) => {
+      const k = key(r), on = selected.has(k);
+      const isOpen = r.field === 'open';
+      return `<div class="item ${on ? 'sel' : ''}">
+        <input type="checkbox" data-k="${esc(k)}" ${on ? 'checked' : ''} aria-label="Select ${esc(r.place_name)}">
+        <div>
+          <div class="name">${esc(r.place_name)}</div>
+          <div class="meta">${esc(r.locality ?? '')}${r.locality ? ' · ' : ''}${esc(FIELD[r.field] ?? r.field)} · from ${esc(r.source)} · waiting ${ago(r.flagged_at)}</div>
+          <div class="cmp">
+            <div class="box ours"><div class="lbl">Ours (our fix)</div>${show(isOpen ? 'open' : r.ours, r.field)}</div>
+            <div class="box theirs"><div class="lbl">${esc(r.source)} now says</div>${show(r.theirs, r.field)}
+              ${!isOpen && r.theirs_before !== undefined ? `<div class="was">When we fixed it, they said: ${show(r.theirs_before, r.field)}</div>` : ''}</div>
+          </div>
+          <div class="acts">
+            <button class="keep" data-k="${esc(k)}" data-a="keep" type="button">Keep ours</button>
+            <button class="take" data-k="${esc(k)}" data-a="take" type="button">${isOpen ? 'Take theirs (remove from map)' : 'Take theirs'}</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  $('items').querySelectorAll('input[type=checkbox]').forEach((c) => c.onchange = () => {
+    c.checked ? selected.add(c.dataset.k) : selected.delete(c.dataset.k); render();
+  });
+  $('items').querySelectorAll('button[data-a]').forEach((b) => b.onclick = () => resolve([b.dataset.k], b.dataset.a === 'keep'));
+  $('selAll').textContent = shown.length && shown.every((r) => selected.has(key(r))) ? 'Unselect all shown' : 'Select all shown';
+  $('tray').classList.toggle('hidden', selected.size === 0);
+  $('trayN').textContent = `${selected.size} selected`;
+}
+
+$('selAll').onclick = () => {
+  const shown = items.filter((r) => field === 'all' || r.field === field);
+  const all = shown.every((r) => selected.has(key(r)));
+  shown.forEach((r) => all ? selected.delete(key(r)) : selected.add(key(r)));
+  render();
+};
+$('bulkClear').onclick = () => { selected.clear(); render(); };
+$('bulkKeep').onclick = () => resolve([...selected], true);
+$('bulkTake').onclick = () => {
+  const n = selected.size;
+  if (confirm(`Take theirs for ${n} place${n === 1 ? '' : 's'}? Their version replaces our fix${n === 1 ? '' : 'es'}.`)) resolve([...selected], false);
+};
+
+function toast(t) { $('toast').textContent = t; $('toast').classList.remove('hidden'); setTimeout(() => $('toast').classList.add('hidden'), 2200); }
+
+async function resolve(keys, keep) {
+  const list = keys.map((k) => { const [catalog_id, f] = k.split('|'); return { catalog_id, field: f }; });
+  if (!DEMO) {
+    const { error } = await sb.rpc('admin_resolve_overrides', { p_items: list, p_keep_ours: keep });
+    if (error) { $('err').textContent = error.message; return; }
+  }
+  const done = new Set(keys);
+  items = items.filter((r) => !done.has(key(r)));
+  keys.forEach((k) => selected.delete(k));
+  toast(`${keys.length} ${keep ? 'kept as ours' : 'updated to theirs'}`);
+  render();
+}
+
+function demo() {
+  const now = Date.now(), d = (n) => new Date(now - n * 864e5).toISOString();
+  items = [
+    { catalog_id:'ex_1', place_name:"Joe's Pizza", locality:'New York', field:'phone', ours:'+12125551234', theirs:'+12125559876', theirs_before:'+12125550000', source:'Overture', flagged_at:d(3) },
+    { catalog_id:'ex_2', place_name:'The Ginger Man', locality:'Greenwich', field:'street', ours:'64 Greenwich Ave', theirs:'64 Greenwich Avenue', theirs_before:'21 Greenwich Ave', source:'Overture', flagged_at:d(9) },
+    { catalog_id:'ex_f-3', place_name:'Lucky Duck Bar', locality:'Brooklyn', field:'name', ours:'Lucky Duck', theirs:'Lucky Duck Bar & Kitchen', theirs_before:'Lucky Duck Bar', source:'Foursquare', flagged_at:d(1) },
+    { catalog_id:'ex_4', place_name:'Café Luna', locality:'Port Chester', field:'location', ours:[41.0012,-73.6655], theirs:[41.0031,-73.6641], theirs_before:[40.9990,-73.6700], source:'Overture', flagged_at:d(2) },
+    { catalog_id:'ex_5', place_name:'Old Oak Tavern', locality:'Stamford', field:'open', ours:null, theirs:'gone from the source', theirs_before:null, source:'Overture', flagged_at:d(5) },
+  ];
+  $('list').classList.remove('hidden'); $('who').textContent = 'DEMO DATA'; render();
+}
+
+async function start() {
+  if (DEMO) return demo();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { $('signin').classList.remove('hidden'); $('list').classList.add('hidden'); return; }
+  $('who').innerHTML = `${esc(data.session.user.email)} · <button class="link" id="out" type="button">Sign out</button>`;
+  $('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const { data: rows, error } = await sb.rpc('admin_review_list');
+  $('list').classList.remove('hidden');
+  if (error) { $('err').textContent = error.message.includes('admin') ? 'This account isn’t an Exploratable admin.' : error.message; return; }
+  items = rows || [];
+  // A normal (non-admin) account gets an empty list from the database: say so instead.
+  const { data: isAdmin } = await sb.rpc('is_app_admin');
+  if (isAdmin === false) { $('err').textContent = 'This account isn’t an Exploratable admin.'; items = []; }
+  render();
+}
+$('form').onsubmit = async (e) => {
+  e.preventDefault(); $('formErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) { $('formErr').textContent = error.message; return; }
+  $('signin').classList.add('hidden'); start();
+};
+start();
+</script>
+</body>
+</html>
