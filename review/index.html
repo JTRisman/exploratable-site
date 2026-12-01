@@ -50,6 +50,8 @@
   .ours { background:var(--greenSoft); } .ours .lbl { color:var(--green); }
   .theirs { background:var(--blueSoft); } .theirs .lbl { color:var(--blue); }
   .was { color:var(--muted); font-size:12px; margin-top:4px; }
+  .src { color:var(--muted); font-size:12px; font-weight:700; margin-top:4px; }
+  .dist { background:var(--alt); border-radius:12px; padding:8px 12px; font-size:14px; margin:-2px 0 10px; }
   .acts { display:flex; gap:8px; flex-wrap:wrap; }
   .keep { background:var(--green); color:#fff; border:0; border-radius:999px; padding:9px 14px; font-weight:800; font-size:14px; }
   .take { background:#fff; color:var(--blue); border:1.5px solid var(--blue); border-radius:999px; padding:8px 14px; font-weight:800; font-size:14px; }
@@ -120,6 +122,50 @@ let undoLeft = 0, demoStack = [];
 const key = (r) => `${r.catalog_id}|${r.field}`;
 const ago = (iso) => { if (!iso) return ''; const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d < 1 ? 'today' : d === 1 ? '1 day' : `${d} days`; };
 
+// Where our value came from (always shown, per Tucker).
+function oursSource(r) {
+  const who = (u) => (u ? `@${esc(u)}` : 'someone');
+  if (r.origin === 'report') return `user report by ${who(r.origin_username)}, approved by ${who(r.fixed_by_username)} · ${day(r.fixed_at)}`;
+  if (r.origin === 'legacy') return `fixed before Dec 2026 (no record of who) · ${day(r.fixed_at)}`;
+  return `admin edit by ${who(r.fixed_by_username || r.origin_username)} · ${day(r.fixed_at)}`;
+}
+const day = (iso) => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+// 'fsq-2026-11-29' → 'Nov 29, 2026 download'; '2026-11-18.0' → 'Nov 18, 2026 release'
+function releaseName(rel) {
+  const m = String(rel).match(/(\d{4}-\d{2}-\d{2})/);
+  if (!m) return rel;
+  const d = new Date(`${m[1]}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  return String(rel).startsWith('fsq-') ? `${d} download` : `${d} release`;
+}
+// Map spots: as the crow flies (worked out here) + shortest walk (Apple Maps, fetched once each).
+function crowMeters(a, b) {
+  const R = 6371000, rad = (x) => x * Math.PI / 180;
+  const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fmtDist = (m) => m < 160 ? `${Math.round(m * 3.28084)} ft` : `${(m / 1609.34).toFixed(m < 1609 ? 2 : 1)} mi`;
+const walks = new Map();
+function distanceLine(r) {
+  const k = key(r), crow = crowMeters(r.ours, r.theirs);
+  const w = walks.get(k);
+  const walk = w === undefined || w === 'pending' ? 'walk: working it out…' : w && w.meters != null
+    ? `shortest walk ${fmtDist(w.meters)}${w.seconds ? ` (~${Math.max(1, Math.round(w.seconds / 60))} min)` : ''}`
+    : 'walk: not available';
+  if (w === undefined) { walks.set(k, 'pending'); setTimeout(() => fetchWalk(r), 0); }
+  const maps = `https://maps.apple.com/?saddr=${r.ours[0]},${r.ours[1]}&daddr=${r.theirs[0]},${r.theirs[1]}&dirflg=w`;
+  return `<div class="dist">Apart: <b>${fmtDist(crow)}</b> as the crow flies · ${walk} · <a href="${maps}" target="_blank" rel="noopener">see both ↗</a></div>`;
+}
+async function fetchWalk(r) {
+  const k = key(r);
+  if (DEMO) { walks.set(k, { meters: Math.round(crowMeters(r.ours, r.theirs) * 1.35), seconds: Math.round(crowMeters(r.ours, r.theirs) * 1.35 / 1.3) }); return render(); }
+  const { data, error } = await sb.functions.invoke('apple-maps', {
+    body: { action: 'walk', lat: r.ours[0], lng: r.ours[1], lat2: r.theirs[0], lng2: r.theirs[1] },
+  });
+  walks.set(k, error ? null : data);
+  render();
+}
+
 function show(v, f) {
   if (v === null || v === undefined) return '<i>(blank)</i>';
   if (f === 'open') return v === 'gone from the source' ? 'Not in their list any more (closed?)' : 'Open';
@@ -152,10 +198,13 @@ function render() {
           <div class="name">${esc(r.place_name)}</div>
           <div class="meta">${esc(r.locality ?? '')}${r.locality ? ' · ' : ''}${esc(FIELD[r.field] ?? r.field)} · from ${esc(r.source)} · waiting ${ago(r.flagged_at)}</div>
           <div class="cmp">
-            <div class="box ours"><div class="lbl">Ours (our fix)</div>${show(isOpen ? 'open' : r.ours, r.field)}</div>
+            <div class="box ours"><div class="lbl">Ours (our fix)</div>${show(isOpen ? 'open' : r.ours, r.field)}
+              <div class="src">Source: ${oursSource(r)}</div></div>
             <div class="box theirs"><div class="lbl">${esc(r.source)} now says</div>${show(r.theirs, r.field)}
-              ${!isOpen && r.theirs_before !== undefined ? `<div class="was">When we fixed it, they said: ${show(r.theirs_before, r.field)}</div>` : ''}</div>
+              <div class="src">Source: ${esc(r.source)}${r.source_release_now ? ` · data from ${esc(releaseName(r.source_release_now))}` : ''}</div>
+              ${!isOpen && r.theirs_before !== undefined && r.theirs_before !== null ? `<div class="was">When we fixed it, ${esc(r.source)}${r.source_release_then ? ` (${esc(releaseName(r.source_release_then))})` : ''} said: ${show(r.theirs_before, r.field)}</div>` : ''}</div>
           </div>
+          ${r.field === 'location' && Array.isArray(r.ours) && Array.isArray(r.theirs) ? distanceLine(r) : ''}
           <div class="acts">
             <button class="keep" data-k="${esc(k)}" data-a="keep" type="button">Keep ours</button>
             <button class="take" data-k="${esc(k)}" data-a="take" type="button">${isOpen ? 'Take theirs (remove from map)' : 'Take theirs'}</button>
@@ -235,11 +284,11 @@ async function loadList() {
 function demo() {
   const now = Date.now(), d = (n) => new Date(now - n * 864e5).toISOString();
   items = [
-    { catalog_id:'ex_1', place_name:"Joe's Pizza", locality:'New York', field:'phone', ours:'+12125551234', theirs:'+12125559876', theirs_before:'+12125550000', source:'Overture', flagged_at:d(3) },
-    { catalog_id:'ex_2', place_name:'The Ginger Man', locality:'Greenwich', field:'street', ours:'64 Greenwich Ave', theirs:'64 Greenwich Avenue', theirs_before:'21 Greenwich Ave', source:'Overture', flagged_at:d(9) },
-    { catalog_id:'ex_f-3', place_name:'Lucky Duck Bar', locality:'Brooklyn', field:'name', ours:'Lucky Duck', theirs:'Lucky Duck Bar & Kitchen', theirs_before:'Lucky Duck Bar', source:'Foursquare', flagged_at:d(1) },
-    { catalog_id:'ex_4', place_name:'Café Luna', locality:'Port Chester', field:'location', ours:[41.0012,-73.6655], theirs:[41.0031,-73.6641], theirs_before:[40.9990,-73.6700], source:'Overture', flagged_at:d(2) },
-    { catalog_id:'ex_5', place_name:'Old Oak Tavern', locality:'Stamford', field:'open', ours:null, theirs:'gone from the source', theirs_before:null, source:'Overture', flagged_at:d(5) },
+    { catalog_id:'ex_1', place_name:"Joe's Pizza", locality:'New York', field:'phone', ours:'+12125551234', theirs:'+12125559876', theirs_before:'+12125550000', source:'Overture', flagged_at:d(3), origin:'report', origin_username:'priya', fixed_by_username:'tucker', fixed_at:d(40), source_release_now:'2026-12-16.0', source_release_then:'2026-10-21.0' },
+    { catalog_id:'ex_2', place_name:'The Ginger Man', locality:'Greenwich', field:'street', ours:'64 Greenwich Ave', theirs:'64 Greenwich Avenue', theirs_before:'21 Greenwich Ave', source:'Overture', flagged_at:d(9), origin:'admin', fixed_by_username:'tucker', fixed_at:d(30), source_release_now:'2026-12-16.0', source_release_then:'2026-11-18.0' },
+    { catalog_id:'ex_f-3', place_name:'Lucky Duck Bar', locality:'Brooklyn', field:'name', ours:'Lucky Duck', theirs:'Lucky Duck Bar & Kitchen', theirs_before:'Lucky Duck Bar', source:'Foursquare', flagged_at:d(1), origin:'legacy', fixed_at:d(2), source_release_now:'fsq-2026-12-24', source_release_then:'fsq-2026-11-29' },
+    { catalog_id:'ex_4', place_name:'Café Luna', locality:'Port Chester', field:'location', ours:[41.0012,-73.6655], theirs:[41.0031,-73.6641], theirs_before:[40.9990,-73.6700], source:'Overture', flagged_at:d(2), origin:'report', origin_username:'marco', fixed_by_username:'tucker', fixed_at:d(20), source_release_now:'2026-12-16.0', source_release_then:'2026-11-18.0' },
+    { catalog_id:'ex_5', place_name:'Old Oak Tavern', locality:'Stamford', field:'open', ours:null, theirs:'gone from the source', theirs_before:null, source:'Overture', flagged_at:d(5), origin:'admin', fixed_by_username:'tucker', fixed_at:d(15), source_release_now:'2026-12-16.0' },
   ];
   $('list').classList.remove('hidden'); $('who').textContent = 'DEMO DATA'; render();
 }
