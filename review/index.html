@@ -17,6 +17,8 @@
   functions admin_review_list() / admin_resolve_overrides() refuse everyone else.
   Uses ../spend/config.js (Supabase URL + publishable key, written by scripts/publish-site.sh).
   Undo: the 5 most recent Keep/Take clicks, one at a time (admin_review_undo).
+  Possible duplicates (2026-12-01): field 'duplicate', catalog_id 'a_id+b_id', ours/theirs = the two
+  places. "Different places" = keep ours (both stay), "Same place" = take theirs (weaker copy hidden).
   Layout check on this Mac only: http://localhost:8765/review/?demo
 -->
 <style>
@@ -54,6 +56,9 @@
   .theirs { background:var(--blueSoft); } .theirs .lbl { color:var(--blue); }
   .was { color:var(--muted); font-size:12px; margin-top:4px; }
   .src { color:var(--muted); font-size:12px; font-weight:700; margin-top:4px; }
+  .twin { background:var(--alt); }
+  .twin .lbl { color:var(--text); }
+  .flag { display:inline-block; background:var(--greenSoft); color:var(--green); border-radius:999px; padding:1px 8px; font-size:12px; font-weight:800; margin-right:4px; }
   .dist { background:var(--alt); border-radius:12px; padding:8px 12px; font-size:14px; margin:-2px 0 10px; }
   .minimap { height:240px; border-radius:14px; overflow:hidden; margin:0 0 6px; background:var(--alt); }
   .legend { font-size:13px; color:var(--muted); margin:0 0 10px; display:flex; gap:14px; flex-wrap:wrap; }
@@ -75,7 +80,7 @@
   <div class="top">
     <div>
       <h1>Place data review</h1>
-      <div class="sub">The public data now says something different from a fix we made. Keep ours, or take theirs.</div>
+      <div class="sub">The public data now says something different from a fix we made: keep ours, or take theirs. Possible duplicates: two listings that may be the same place.</div>
     </div>
     <div id="who" class="sub"></div>
   </div>
@@ -119,7 +124,7 @@ const sb = createClient(cfg.supabaseUrl, cfg.publishableKey);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const FIELD = { name:'Name', street:'Street', locality:'Town', postcode:'ZIP', location:'Map spot',
-  category:'Category', cuisine:'Cuisine', type:'Restaurant or bar', website:'Website', phone:'Phone', open:'Still open?' };
+  category:'Category', cuisine:'Cuisine', type:'Restaurant or bar', website:'Website', phone:'Phone', open:'Still open?', duplicate:'Possible duplicates' };
 const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
 
 let items = [], field = 'all', selected = new Set();
@@ -224,6 +229,34 @@ function show(v, f) {
   return esc(typeof v === 'string' ? v : JSON.stringify(v));
 }
 
+// Possible duplicate: two listings side by side.
+function twinBox(p, label) {
+  const line = (v) => v ? `<div>${esc(v)}</div>` : '';
+  return `<div class="box twin"><div class="lbl">${label}</div>
+    <div class="name" style="font-size:15px">${esc(p.name)}</div>
+    ${line([p.street, p.locality].filter(Boolean).join(', '))}${line(p.phone)}${line(p.category)}
+    <div class="src">${esc(p.source)}${p.saves ? ` · saved by ${p.saves} ${p.saves === 1 ? 'person' : 'people'}` : ' · not saved'}${p.fixed ? ' · fixed by hand' : ''}</div></div>`;
+}
+function twinCard(r, k, on) {
+  const a = r.ours || {}, b = r.theirs || {}, m = r.theirs_before || {};
+  const crow = (a.latitude != null && b.latitude != null) ? crowMeters([a.latitude, a.longitude], [b.latitude, b.longitude]) : m.meters;
+  const maps = `https://maps.apple.com/?saddr=${a.latitude},${a.longitude}&daddr=${b.latitude},${b.longitude}&dirflg=w`;
+  return `<div class="item ${on ? 'sel' : ''}">
+    <input type="checkbox" data-k="${esc(k)}" ${on ? 'checked' : ''} aria-label="Select ${esc(a.name)}">
+    <div>
+      <div class="name">${esc(a.name)} / ${esc(b.name)}</div>
+      <div class="meta">${esc(a.locality ?? '')}${a.locality ? ' · ' : ''}Possible duplicate · waiting ${ago(r.flagged_at)}</div>
+      <div class="cmp">${twinBox(a, 'Listing 1')}${twinBox(b, 'Listing 2')}</div>
+      <div class="dist">${m.same_address ? '<span class="flag">Same address</span>' : ''}${m.same_phone ? '<span class="flag">Same phone</span>' : ''}
+        Apart: <b>${crow != null ? fmtDist(crow) : '?'}</b> · names ${Math.round((m.similar ?? 0) * 100)}% alike · <a href="${maps}" target="_blank" rel="noopener">see both ↗</a></div>
+      <div class="acts">
+        <button class="keep" data-k="${esc(k)}" data-a="keep" type="button">Different places (keep both)</button>
+        <button class="take" data-k="${esc(k)}" data-a="take" type="button">Same place (hide one)</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 function render() {
   const fields = [...new Set(items.map((r) => r.field))];
   $('filters').innerHTML = ['all', ...fields].map((f) => {
@@ -239,6 +272,7 @@ function render() {
     $('items').innerHTML = shown.map((r) => {
       const k = key(r), on = selected.has(k);
       const isOpen = r.field === 'open';
+      if (r.field === 'duplicate') return twinCard(r, k, on);
       return `<div class="item ${on ? 'sel' : ''}">
         <input type="checkbox" data-k="${esc(k)}" ${on ? 'checked' : ''} aria-label="Select ${esc(r.place_name)}">
         <div>
@@ -270,6 +304,9 @@ function render() {
   $('undo').title = undoLeft ? 'Put back your most recent Keep/Take for another look' : 'Nothing to undo';
   $('tray').classList.toggle('hidden', selected.size === 0);
   $('trayN').textContent = `${selected.size} selected`;
+  const onlyTwins = selected.size > 0 && [...selected].every((k) => k.endsWith('|duplicate'));
+  $('bulkKeep').textContent = onlyTwins ? 'Different places' : 'Keep ours';
+  $('bulkTake').textContent = onlyTwins ? 'Same place' : 'Take theirs';
   attachMaps();
 }
 
@@ -283,13 +320,16 @@ $('bulkClear').onclick = () => { selected.clear(); render(); };
 $('bulkKeep').onclick = () => resolve([...selected], true);
 $('bulkTake').onclick = () => {
   const n = selected.size;
-  if (confirm(`Take theirs for ${n} place${n === 1 ? '' : 's'}? Their version replaces our fix${n === 1 ? '' : 'es'}.`)) resolve([...selected], false);
+  const twins = [...selected].filter((k) => k.endsWith('|duplicate')).length;
+  const msg = twins === n ? `Same place for ${n} pair${n === 1 ? '' : 's'}? The weaker listing of each is hidden (saves move to the one kept).`
+    : `Take theirs for ${n} item${n === 1 ? '' : 's'}? Their version replaces our fix${n === 1 ? '' : 'es'}${twins ? `, and ${twins} possible duplicate${twins === 1 ? ' is' : 's are'} treated as the same place` : ''}.`;
+  if (confirm(msg)) resolve([...selected], false);
 };
 
 function toast(t) { $('toast').textContent = t; $('toast').classList.remove('hidden'); setTimeout(() => $('toast').classList.add('hidden'), 2200); }
 
 async function resolve(keys, keep) {
-  const list = keys.map((k) => { const [catalog_id, f] = k.split('|'); return { catalog_id, field: f }; });
+  const list = keys.map((k) => { const i = k.lastIndexOf('|'); return { catalog_id: k.slice(0, i), field: k.slice(i + 1) }; });
   if (!DEMO) {
     const { error } = await sb.rpc('admin_resolve_overrides', { p_items: list, p_keep_ours: keep });
     if (error) { $('err').textContent = error.message; return; }
@@ -299,7 +339,8 @@ async function resolve(keys, keep) {
   else await refreshUndo();
   items = items.filter((r) => !done.has(key(r)));
   keys.forEach((k) => selected.delete(k));
-  toast(`${keys.length} ${keep ? 'kept as ours' : 'updated to theirs'}`);
+  const allTwins = keys.every((k) => k.endsWith('|duplicate'));
+  toast(allTwins ? `${keys.length} marked ${keep ? 'different places' : 'same place'}` : `${keys.length} ${keep ? 'kept as ours' : 'updated to theirs'}`);
   render();
 }
 
@@ -336,6 +377,10 @@ function demo() {
     { catalog_id:'ex_2', place_name:'The Ginger Man', locality:'Greenwich', field:'street', ours:'64 Greenwich Ave', theirs:'64 Greenwich Avenue', theirs_before:'21 Greenwich Ave', source:'Overture', flagged_at:d(9), origin:'admin', fixed_by_username:'tucker', fixed_at:d(30), source_release_now:'2026-12-16.0', source_release_then:'2026-11-18.0' },
     { catalog_id:'ex_f-3', place_name:'Lucky Duck Bar', locality:'Brooklyn', field:'name', ours:'Lucky Duck', theirs:'Lucky Duck Bar & Kitchen', theirs_before:'Lucky Duck Bar', source:'Foursquare', flagged_at:d(1), origin:'legacy', fixed_at:d(2), source_release_now:'fsq-2026-12-24', source_release_then:'fsq-2026-11-29' },
     { catalog_id:'ex_4', place_name:'Café Luna', locality:'Port Chester', field:'location', ours:[41.0012,-73.6655], theirs:[41.0031,-73.6641], theirs_before:[40.9990,-73.6700], source:'Overture', flagged_at:d(2), origin:'report', origin_username:'marco', fixed_by_username:'tucker', fixed_at:d(20), source_release_now:'2026-12-16.0', source_release_then:'2026-11-18.0' },
+    { catalog_id:'ex_6+ex_f-7', place_name:'The Little Beet', locality:'New York', field:'duplicate',
+      ours:{ id:'ex_6', name:'The Little Beet', street:'320 Park Ave', locality:'New York', phone:'+12122233344', category:'salad_shop', latitude:40.7563, longitude:-73.9735, source:'Overture', saves:2, fixed:false },
+      theirs:{ id:'ex_f-7', name:'Little Beet', street:'320 Park Avenue', locality:'New York', phone:null, category:'Salad Restaurant', latitude:40.7565, longitude:-73.9737, source:'Foursquare', saves:0, fixed:false },
+      theirs_before:{ meters:27, similar:0.78, same_address:true, same_phone:false }, source:'Possible duplicate', flagged_at:d(1) },
     { catalog_id:'ex_5', place_name:'Old Oak Tavern', locality:'Stamford', field:'open', ours:null, theirs:'gone from the source', theirs_before:null, source:'Overture', flagged_at:d(5), origin:'admin', fixed_by_username:'tucker', fixed_at:d(15), source_release_now:'2026-12-16.0' },
   ];
   $('list').classList.remove('hidden'); $('who').textContent = 'DEMO DATA'; render();
