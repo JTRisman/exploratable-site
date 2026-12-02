@@ -1,0 +1,29 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "C5TT6Z3KXC.com.exploratable.app"
+        ],
+        "components": [
+          {
+            "/": "/i/*",
+            "comment": "invite"
+          },
+          {
+            "/": "/p/*",
+            "comment": "plan"
+          },
+          {
+            "/": "/l/*",
+            "comment": "list"
+          },
+          {
+            "/": "/s/*",
+            "comment": "shared place"
+          }
+        ]
+      }
+    ]
+  }
+}
