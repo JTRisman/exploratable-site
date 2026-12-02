@@ -198,6 +198,13 @@ function renderPlace(d) {
 
 function renderInvite(d) {
   if (!d.found) return notFound('That invite code doesn’t exist');
+  // iPhones go straight to the App Store (TestFlight before launch); the code they type at
+  // sign-up is the end of the link in their text (Tucker, 2026-12-03). With the app installed,
+  // the link opens the app instead and this page never loads.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && d.download_url && !new URLSearchParams(location.search).has('web')) {
+    location.replace(d.download_url);
+    return;
+  }
   const who = d.person?.first_name ?? 'A friend';
   document.title = `${who} invited you to Exploratable`;
   app.innerHTML = `<div class="share cta" style="text-align:left"><span class="tile" style="border-radius:50%;width:64px;height:64px;font-size:28px">${esc(who[0])}</span>
