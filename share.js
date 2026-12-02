@@ -106,7 +106,22 @@ function notFound(msg) {
 
 function renderPlan(d) {
   if (!d.found) return notFound();
+  if (d.canceled) return notFound(`${d.name} was canceled`);
   if (d.ended) return notFound(`${d.name} has ended`);
+  // Before the group picks, a forwarded link shows no names, places or date (Tucker 2026-12-02).
+  if (d.blurred) {
+    const host = d.host?.first_name ?? 'A friend';
+    document.title = `${d.name} · Exploratable`;
+    const blurRows = Array.from({ length: Math.min(d.place_count || 2, 4) }, () =>
+      `<div class="card blurred"><div class="row"><div class="tile"></div><div style="flex:1"><div class="pname">Place name hidden</div><div class="sub">Category · Neighborhood</div></div></div></div>`).join('');
+    app.innerHTML = `<div class="share"><p class="who">${esc(host)} invited you to</p><h1>${esc(d.name)}</h1>
+      <p class="who">${d.place_count > 1 ? `${d.place_count} places to vote on` : 'One place'} · ${d.people_count} people</p>
+      <div class="blurwrap">${blurRows}</div>
+      <div class="card cta"><h2>See the places and vote in the app</h2>
+      <p>The places, date and who’s coming show once you join.</p>
+      <a class="get" href="${getApp(d)}">Get the app</a>${codeBox(d.code, 'When you sign up, type this code to join the plan')}</div>${footer}</div>`;
+    return;
+  }
   document.title = `${d.name} · Exploratable`;
   const host = d.host?.first_name ?? 'A friend';
   const names = d.members.map((m) => m.first_name);
