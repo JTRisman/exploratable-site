@@ -36,7 +36,11 @@
   .seg .c { font-variant-numeric:tabular-nums; opacity:.75; margin-left:3px; }
   .search { font:inherit; font-size:15px; padding:9px 14px; border-radius:999px; border:1.5px solid var(--line); background:#fff; min-width:0; width:240px; max-width:100%; }
   .list { display:flex; flex-direction:column; gap:10px; }
-  .bug { background:var(--card); border-radius:20px; padding:14px 16px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 16px; }
+  .bug { background:var(--card); border-radius:20px; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .col { padding:16px 18px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .col + .col { border-left:1px solid var(--line); }
+  @media (max-width:860px) { .bug { grid-template-columns:1fr; } .col + .col { border-left:0; border-top:1px solid var(--line); } }
+  .lab { font-size:12px; font-weight:900; letter-spacing:.6px; color:var(--muted); }
   .bug .meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--muted); font-weight:700; }
   .pill { border-radius:999px; padding:3px 10px; font-size:12.5px; font-weight:900; }
   .s-new { background:var(--fill); color:var(--muted); } .s-working { background:var(--amberSoft); color:var(--amber); }
@@ -44,23 +48,33 @@
   .s-closed { background:var(--fill); color:var(--muted); }
   .tagx { border:1.5px solid var(--line); border-radius:999px; padding:1px 8px; font-size:12px; font-weight:800; color:var(--muted); }
   .id { font-weight:900; color:var(--text); font-variant-numeric:tabular-nums; }
-  .note { grid-column:1; font-size:15.5px; font-weight:600; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .thread { grid-column:1; display:flex; flex-direction:column; gap:6px; }
+  .note { font-size:16px; font-weight:700; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
   .msg { border-radius:14px; padding:8px 12px; font-size:14px; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
   .msg b { display:block; font-size:12px; color:var(--muted); font-weight:900; }
   .msg.claude { background:var(--greenSoft); } .msg.you { background:var(--fill); }
-  .details { grid-column:1; font-size:12.5px; color:var(--muted); font-weight:600; }
-  .side { grid-column:2; grid-row:1 / span 4; display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
-  .shot { width:110px; border-radius:12px; border:1.5px solid var(--line); background:var(--fill); display:block; }
+  .details { font-size:12.5px; color:var(--muted); font-weight:600; }
+  ol.steps { margin:0; padding:0; list-style:none; counter-reset:s; display:flex; flex-direction:column; gap:8px; }
+  ol.steps li { counter-increment:s; display:grid; grid-template-columns:24px 1fr; gap:8px; font-size:15px; font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
+  ol.steps li::before { content:counter(s); width:24px; height:24px; border-radius:999px; background:var(--fill); display:grid; place-items:center; font-size:13px; font-weight:900; }
+  .expect, .ask { border-radius:14px; padding:10px 12px; font-size:15px; font-weight:700; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .expect { background:var(--greenSoft); } .ask { background:var(--redSoft); }
+  .expect b, .ask b { display:block; font-size:12px; font-weight:900; letter-spacing:.6px; margin-bottom:2px; }
+  .expect b { color:var(--green); } .ask b { color:var(--red); }
+  .wait { color:var(--muted); font-weight:700; font-size:14px; }
+  .shotTop { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .shotBox { align-self:center; width:100%; max-width:240px; }
+  .shot { width:100%; border-radius:18px; border:1.5px solid var(--line); background:var(--fill); display:block; cursor:zoom-in; }
+  .shotWait { width:100%; aspect-ratio:9/19.5; border-radius:18px; background:var(--fill); display:grid; place-items:center; color:var(--muted); font-size:13px; font-weight:700; }
   .ghost { border:1.5px solid var(--line); background:#fff; color:var(--text); font-weight:800; font-size:13px; border-radius:999px; padding:6px 12px; }
-  .gone { font-size:12px; color:var(--muted); font-weight:700; max-width:120px; text-align:right; }
-  video { width:220px; max-width:100%; border-radius:12px; background:#000; }
-  @media (max-width:640px) { .bug { grid-template-columns:1fr; } .side { grid-column:1; grid-row:auto; align-items:flex-start; flex-direction:row; flex-wrap:wrap; } }
+  .works { border:0; background:var(--green); color:#fff; font-weight:900; font-size:13px; border-radius:999px; padding:7px 14px; }
+  .gone { font-size:12.5px; color:var(--muted); font-weight:700; text-align:center; padding:20px 0; }
+  video { width:100%; max-width:240px; border-radius:12px; background:#000; align-self:center; }
   .empty { text-align:center; color:var(--muted); font-weight:700; padding:40px 0; }
   .lightbox { position:fixed; inset:0; background:rgba(43,29,22,.75); display:grid; place-items:center; z-index:50; padding:20px; }
   .lightbox img { max-height:92vh; max-width:100%; border-radius:16px; }
-  .reply { grid-column:1; display:flex; flex-direction:row; max-width:none; gap:8px; align-items:flex-end; }
-  .reply textarea { flex:1; min-width:0; font:inherit; font-size:14px; min-height:40px; padding:9px 12px; border-radius:14px; border:1.5px solid var(--line); resize:vertical; }
+  .reply { display:flex; flex-direction:column; max-width:none; gap:8px; align-items:stretch; }
+  .reply .send { align-self:flex-end; }
+  .reply textarea { flex:1; min-width:0; font:inherit; font-size:14px; min-height:64px; padding:9px 12px; border-radius:14px; border:1.5px solid var(--line); resize:vertical; }
   .send { font-weight:800; font-size:13px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:8px 14px; }
   .send:disabled { opacity:.4; cursor:default; }
   .ghost:disabled { opacity:.5; cursor:default; }
@@ -90,7 +104,7 @@
     <div class="seg" role="group" aria-label="Show" id="seg"></div>
     <div id="err" class="err"></div>
     <div class="list" id="list" style="margin-top:14px"></div>
-    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are deleted once a report is fixed, so older ones show text only. “Hidden” = hidden after checking (here or on My bug reports). Hide and the reply box show on your own reports; a reply sends it back to Claude.</p>
+    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings stay until the report is hidden (reports fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). Hide and the reply box show on your own reports; a reply sends it back to Claude.</p>
   </section>
 </main>
 <script src="../spend/config.js"></script>
@@ -122,7 +136,7 @@ function render() {
   $('seg').querySelectorAll('button').forEach((b) => b.onclick = () => { filter = b.dataset.f; render(); });
   const shown = rows.filter(matches).filter((r) => !q || (r.note || '').toLowerCase().includes(q) || ('@' + (r.username || '')).includes(q) || (r.thread || []).some((m) => (m.text || '').toLowerCase().includes(q)));
   $('list').innerHTML = shown.length ? shown.map(card).join('') : '<div class="empty">Nothing here.</div>';
-  $('list').querySelectorAll('[data-shot]').forEach((b) => b.onclick = () => showShot(b));
+  $('list').querySelectorAll('[data-shot]').forEach((b) => (shots.has(Number(b.dataset.shot)) ? wireShot(b) : seen.observe(b)));
   $('list').querySelectorAll('[data-video]').forEach((b) => b.onclick = () => playVideo(b));
   $('list').querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => setHidden(b));
   $('list').querySelectorAll('[data-reply]').forEach((f) => {
@@ -136,20 +150,45 @@ function render() {
 function card(r) {
   const c = r.context || {}, app = c.app || {}, dev = c.device || {};
   const details = [c.screen && `Screen ${c.screen}`, app.version && `v${app.version} (${app.build})${app.isExpoGo ? ' · Expo Go' : ''}`, app.updateCreatedAt && `fix from ${when(app.updateCreatedAt)}`, dev.model && `${dev.model}${dev.os ? ' · ' + dev.os : ''}`].filter(Boolean).join(' · ');
-  const thread = (r.thread || []).map((m) => `<div class="msg ${m.from === 'claude' ? 'claude' : 'you'}"><b>${m.from === 'claude' ? 'Claude' : '@' + esc(r.username || 'tester')}${m.at ? ' · ' + when(m.at) : ''}</b>${esc(m.text)}</div>`).join('');
-  const side = [
-    r.mine ? `<button type="button" class="ghost" data-hide="${r.id}" data-on="${r.hidden_at ? 0 : 1}">${r.hidden_at ? 'Unhide' : 'Hide'}</button>` : '',
-    r.has_screenshot ? `<button type="button" class="ghost" data-shot="${r.id}">Show screenshot</button>` : '',
+  const thread = r.thread || [];
+  // A question's last message moves to the middle ("Claude asks").
+  const lastQ = r.status === 'question' ? [...thread].reverse().find((m) => m.from === 'claude') : null;
+  const left = thread.filter((m) => m !== lastQ).map((m) => `<div class="msg ${m.from === 'claude' ? 'claude' : 'you'}"><b>${m.from === 'claude' ? 'Claude' : '@' + esc(r.username || 'tester')}${m.at ? ' · ' + when(m.at) : ''}</b>${esc(m.text)}</div>`).join('');
+  const reply = (ph) => r.mine ? `<form class="reply" data-reply="${r.id}"><textarea id="reply-${r.id}" rows="1" maxlength="2000" placeholder="${ph}" aria-label="Reply to Claude about #${r.id}"></textarea><button class="send" type="submit" disabled>Send to Claude</button></form>` : '';
+  const steps = Array.isArray(r.test_steps) ? r.test_steps : [];
+  let middle;
+  if (lastQ) {
+    middle = `<div class="lab">CLAUDE ASKS</div><div class="ask"><b>QUESTION · ${when(lastQ.at).toUpperCase()}</b>${esc(lastQ.text)}</div>${reply('Your answer')}`;
+  } else if (r.status === 'new') {
+    middle = '<div class="lab">HOW TO TEST</div><div class="wait">Waiting for Claude. Test steps appear here once it’s fixed.</div>';
+  } else if (r.status === 'working') {
+    middle = '<div class="lab">HOW TO TEST</div><div class="wait">Claude is working on it. Test steps appear here once it’s fixed.</div>';
+  } else {
+    middle = `<div class="lab">HOW TO TEST</div>${steps.length ? `<ol class="steps">${steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<div class="wait">No test steps for this one (fixed before they were added).</div>'}${r.test_expect ? `<div class="expect"><b>WORKING IF</b>${esc(r.test_expect)}</div>` : ''}${r.status === 'fixed' && !r.hidden_at ? reply('Still broken? Tell Claude what you see') : ''}`;
+  }
+  const hideBtn = !r.mine ? '' : r.hidden_at
+    ? `<button type="button" class="ghost" data-hide="${r.id}" data-on="0">Unhide</button>`
+    : r.status === 'fixed'
+      ? `<button type="button" class="works" data-hide="${r.id}" data-on="1">✓ Works · Hide</button>`
+      : `<button type="button" class="ghost" data-hide="${r.id}" data-on="1">Hide</button>`;
+  const media = [
+    r.has_screenshot ? `<div class="shotBox" data-shot="${r.id}">${shots.has(r.id) ? shotImg(shots.get(r.id)) : '<div class="shotWait">Loading screenshot…</div>'}</div>` : '',
     r.media_path ? `<button type="button" class="ghost" data-video="${esc(r.media_path)}">Play recording</button>` : '',
-    !r.has_screenshot && !r.media_path ? '<div class="gone">Screenshot deleted after fixing</div>' : '',
+    !r.has_screenshot && !r.media_path ? `<div class="gone">${r.hidden_at ? 'Screenshot removed when hidden' : 'No screenshot kept for this one'}</div>` : '',
   ].join('');
   return `<article class="bug">
-    <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
-    <div class="note">${esc(r.note) || '<i>(screenshot only)</i>'}</div>
-    ${thread ? `<div class="thread">${thread}</div>` : ''}
-    ${r.mine && (r.status === 'fixed' || r.status === 'question') ? `<form class="reply" data-reply="${r.id}"><textarea id="reply-${r.id}" rows="1" maxlength="2000" placeholder="${r.status === 'question' ? 'Your answer' : 'Still broken? Tell Claude what you see'}" aria-label="Reply to Claude about #${r.id}"></textarea><button class="send" type="submit" disabled>Send to Claude</button></form>` : ''}
-    ${details ? `<div class="details">${esc(details)}</div>` : ''}
-    <div class="side">${side}</div>
+    <div class="col">
+      <div class="lab">THE BUG</div>
+      <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
+      <div class="note">${esc(r.note) || '<i>(screenshot only)</i>'}</div>
+      ${left}
+      ${details ? `<div class="details">${esc(details)}</div>` : ''}
+    </div>
+    <div class="col">${middle}</div>
+    <div class="col">
+      <div class="shotTop"><span class="lab">SCREENSHOT</span>${hideBtn}</div>
+      ${media}
+    </div>
   </article>`;
 }
 // Hide / Unhide and replies use the tester's own functions, so they work on your own reports only.
@@ -176,14 +215,22 @@ async function sendReply(form, t, go) {
   if (r) { r.thread = [...(r.thread || []), { from: 'you', text, at: new Date().toISOString() }]; r.status = 'new'; }
   render();
 }
-async function showShot(btn) {
-  btn.textContent = 'Loading…';
-  let b64 = DEMO ? null : (await sb.rpc('admin_bug_screenshot', { p_id: Number(btn.dataset.shot) })).data;
-  if (!b64) { btn.textContent = 'No screenshot'; return; }
-  const src = b64.startsWith('data:') ? b64 : `data:image/jpeg;base64,${b64}`;
-  const img = document.createElement('img'); img.src = src; img.className = 'shot'; img.alt = 'Screenshot'; img.style.cursor = 'zoom-in';
-  img.onclick = () => { const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img alt="Screenshot" src="${src}">`; lb.onclick = () => lb.remove(); document.body.append(lb); };
-  btn.replaceWith(img);
+const shots = new Map();
+const shotImg = (src) => `<img class="shot" alt="Screenshot" src="${src}">`;
+const seen = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { seen.unobserve(e.target); loadShot(e.target); } }), { rootMargin: '400px' });
+async function loadShot(box) {
+  const id = Number(box.dataset.shot);
+  if (!shots.has(id)) {
+    const b64 = DEMO ? null : (await sb.rpc('admin_bug_screenshot', { p_id: id })).data;
+    if (!b64) { box.innerHTML = '<div class="gone">No screenshot kept for this one</div>'; return; }
+    shots.set(id, b64.startsWith('data:') ? b64 : `data:image/jpeg;base64,${b64}`);
+  }
+  box.innerHTML = shotImg(shots.get(id));
+  wireShot(box);
+}
+function wireShot(box) {
+  const img = box.querySelector('img'); if (!img) return;
+  img.onclick = () => { const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img alt="Screenshot" src="${img.src}">`; lb.onclick = () => lb.remove(); document.body.append(lb); };
 }
 async function playVideo(btn) {
   btn.textContent = 'Loading…';
@@ -234,6 +281,7 @@ function demoData() {
     { id: 22, kind: 'bug', status: 'new', note: 'Map zooms all the way out when one place is far away', thread: [], created_at: t(0.2), username: 'tucker', mine: true, has_screenshot: true, context: ctx },
     { id: 21, kind: 'bug', status: 'working', note: 'Too little space between Filters and the search box', thread: [], created_at: t(1), username: 'tucker', mine: true, has_screenshot: true, media_path: 'x/1.mov', context: ctx },
     { id: 20, kind: 'bug', status: 'question', note: 'Friends list jumps', thread: [{ from: 'claude', text: 'Which list: Friends or Requests?', at: t(0.5) }], created_at: t(3), username: 'tucker', mine: true, has_screenshot: true, context: ctx },
+    { id: 18, kind: 'bug', status: 'fixed', note: 'Map should merge pills when zoomed out', thread: [{ from: 'claude', text: 'Overlapping pills now merge into a count circle.', at: t(1) }], created_at: t(4), username: 'tucker', mine: true, has_screenshot: true, test_steps: ['Close the app fully and reopen it twice, so you have the fix.', 'Go to Explore and switch to Map.', 'Pinch to zoom out until you can see Manhattan and Brooklyn.', 'Tap one of the round number circles.'], test_expect: 'Overlapping pills show as one circle with a number; tapping it zooms in and it splits.', context: ctx },
     { id: 19, kind: 'bug', status: 'fixed', note: 'Reactions pop up in the middle of the screen', thread: [{ from: 'claude', text: 'They now pop up right above the message.', at: t(2) }], created_at: t(6), username: 'tucker', mine: true, has_screenshot: false, hidden_at: t(1), context: ctx },
   ];
 }
