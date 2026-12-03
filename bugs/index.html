@@ -59,6 +59,11 @@
   .empty { text-align:center; color:var(--muted); font-weight:700; padding:40px 0; }
   .lightbox { position:fixed; inset:0; background:rgba(43,29,22,.75); display:grid; place-items:center; z-index:50; padding:20px; }
   .lightbox img { max-height:92vh; max-width:100%; border-radius:16px; }
+  .reply { grid-column:1; display:flex; flex-direction:row; max-width:none; gap:8px; align-items:flex-end; }
+  .reply textarea { flex:1; min-width:0; font:inherit; font-size:14px; min-height:40px; padding:9px 12px; border-radius:14px; border:1.5px solid var(--line); resize:vertical; }
+  .send { font-weight:800; font-size:13px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:8px 14px; }
+  .send:disabled { opacity:.4; cursor:default; }
+  .ghost:disabled { opacity:.5; cursor:default; }
   .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
 </style>
 </head>
@@ -85,7 +90,7 @@
     <div class="seg" role="group" aria-label="Show" id="seg"></div>
     <div id="err" class="err"></div>
     <div class="list" id="list" style="margin-top:14px"></div>
-    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are deleted once a report is fixed, so older ones show text only. “Hidden” = the tester hid it on My bug reports after checking.</p>
+    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are deleted once a report is fixed, so older ones show text only. “Hidden” = hidden after checking (here or on My bug reports). Hide and the reply box show on your own reports; a reply sends it back to Claude.</p>
   </section>
 </main>
 <script src="../spend/config.js"></script>
@@ -98,15 +103,15 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
 const STATUS = { new: 'Waiting for Claude', working: 'Claude is on it', fixed: 'Fixed', question: 'Question for tester', closed: 'Closed' };
-const FILTERS = [['open', 'Open'], ['new', 'Waiting'], ['working', 'On it'], ['question', 'Question'], ['fixed', 'Fixed'], ['hidden', 'Hidden'], ['all', 'All']];
-let rows = [], filter = 'open', email = '';
+const FILTERS = [['review', 'To review'], ['new', 'Waiting'], ['working', 'On it'], ['question', 'Question'], ['fixed', 'Fixed'], ['hidden', 'Hidden'], ['all', 'All']];
+let rows = [], filter = 'review', email = '';
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 function matches(r) {
   if (filter === 'all') return true;
   if (filter === 'hidden') return !!r.hidden_at;
   if (r.hidden_at) return false;
-  if (filter === 'open') return r.status !== 'fixed' && r.status !== 'closed';
+  if (filter === 'review') return true;
   return r.status === filter;
 }
 function render() {
@@ -119,6 +124,12 @@ function render() {
   $('list').innerHTML = shown.length ? shown.map(card).join('') : '<div class="empty">Nothing here.</div>';
   $('list').querySelectorAll('[data-shot]').forEach((b) => b.onclick = () => showShot(b));
   $('list').querySelectorAll('[data-video]').forEach((b) => b.onclick = () => playVideo(b));
+  $('list').querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => setHidden(b));
+  $('list').querySelectorAll('[data-reply]').forEach((f) => {
+    const t = f.querySelector('textarea'), go = f.querySelector('button');
+    t.oninput = () => { go.disabled = !t.value.trim(); };
+    f.onsubmit = (e) => { e.preventDefault(); sendReply(f, t, go); };
+  });
   const waiting = rows.filter((r) => r.status === 'new').length;
   mountNav('bugs', email, waiting ? { bugs: waiting } : {});
 }
@@ -127,6 +138,7 @@ function card(r) {
   const details = [c.screen && `Screen ${c.screen}`, app.version && `v${app.version} (${app.build})${app.isExpoGo ? ' · Expo Go' : ''}`, app.updateCreatedAt && `fix from ${when(app.updateCreatedAt)}`, dev.model && `${dev.model}${dev.os ? ' · ' + dev.os : ''}`].filter(Boolean).join(' · ');
   const thread = (r.thread || []).map((m) => `<div class="msg ${m.from === 'claude' ? 'claude' : 'you'}"><b>${m.from === 'claude' ? 'Claude' : '@' + esc(r.username || 'tester')}${m.at ? ' · ' + when(m.at) : ''}</b>${esc(m.text)}</div>`).join('');
   const side = [
+    r.mine ? `<button type="button" class="ghost" data-hide="${r.id}" data-on="${r.hidden_at ? 0 : 1}">${r.hidden_at ? 'Unhide' : 'Hide'}</button>` : '',
     r.has_screenshot ? `<button type="button" class="ghost" data-shot="${r.id}">Show screenshot</button>` : '',
     r.media_path ? `<button type="button" class="ghost" data-video="${esc(r.media_path)}">Play recording</button>` : '',
     !r.has_screenshot && !r.media_path ? '<div class="gone">Screenshot deleted after fixing</div>' : '',
@@ -135,9 +147,34 @@ function card(r) {
     <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
     <div class="note">${esc(r.note) || '<i>(screenshot only)</i>'}</div>
     ${thread ? `<div class="thread">${thread}</div>` : ''}
+    ${r.mine && (r.status === 'fixed' || r.status === 'question') ? `<form class="reply" data-reply="${r.id}"><textarea id="reply-${r.id}" rows="1" maxlength="2000" placeholder="${r.status === 'question' ? 'Your answer' : 'Still broken? Tell Claude what you see'}" aria-label="Reply to Claude about #${r.id}"></textarea><button class="send" type="submit" disabled>Send to Claude</button></form>` : ''}
     ${details ? `<div class="details">${esc(details)}</div>` : ''}
     <div class="side">${side}</div>
   </article>`;
+}
+// Hide / Unhide and replies use the tester's own functions, so they work on your own reports only.
+async function setHidden(btn) {
+  const id = Number(btn.dataset.hide), on = btn.dataset.on === '1';
+  btn.disabled = true;
+  const r = rows.find((x) => x.id === id);
+  if (!DEMO) {
+    const { error } = await sb.rpc('set_bug_report_hidden', { p_id: id, p_hidden: on });
+    if (error) { btn.disabled = false; $('err').textContent = error.message; return; }
+  }
+  if (r) r.hidden_at = on ? new Date().toISOString() : null;
+  render();
+}
+async function sendReply(form, t, go) {
+  const id = Number(form.dataset.reply), text = t.value.trim();
+  if (!text) return;
+  go.disabled = true; go.textContent = 'Sending…';
+  if (!DEMO) {
+    const { error } = await sb.rpc('reply_bug_report', { p_id: id, p_text: text });
+    if (error) { go.disabled = false; go.textContent = 'Send to Claude'; $('err').textContent = error.message; return; }
+  }
+  const r = rows.find((x) => x.id === id);
+  if (r) { r.thread = [...(r.thread || []), { from: 'you', text, at: new Date().toISOString() }]; r.status = 'new'; }
+  render();
 }
 async function showShot(btn) {
   btn.textContent = 'Loading…';
@@ -179,7 +216,7 @@ async function start() {
   $('dash').classList.remove('hidden');
   if (!ok) { $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
   await load();
-  setInterval(load, 60000);
+  setInterval(() => { if (![...document.querySelectorAll('.reply textarea')].some((t) => t.value.trim())) load(); }, 60000);
 }
 $('form').onsubmit = async (e) => {
   e.preventDefault(); $('formErr').textContent = '';
@@ -194,10 +231,10 @@ function demoData() {
   const t = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const ctx = { screen: '/plan', app: { version: '1.0.0', build: '8', updateCreatedAt: t(5) }, device: { model: 'iPhone 14 Pro', os: 'ios 27.2.1' } };
   return [
-    { id: 22, kind: 'bug', status: 'new', note: 'Map zooms all the way out when one place is far away', thread: [], created_at: t(0.2), username: 'tucker', has_screenshot: true, context: ctx },
-    { id: 21, kind: 'bug', status: 'working', note: 'Too little space between Filters and the search box', thread: [], created_at: t(1), username: 'tucker', has_screenshot: true, media_path: 'x/1.mov', context: ctx },
-    { id: 20, kind: 'bug', status: 'question', note: 'Friends list jumps', thread: [{ from: 'claude', text: 'Which list: Friends or Requests?', at: t(0.5) }], created_at: t(3), username: 'tucker', has_screenshot: true, context: ctx },
-    { id: 19, kind: 'bug', status: 'fixed', note: 'Reactions pop up in the middle of the screen', thread: [{ from: 'claude', text: 'They now pop up right above the message.', at: t(2) }], created_at: t(6), username: 'tucker', has_screenshot: false, hidden_at: t(1), context: ctx },
+    { id: 22, kind: 'bug', status: 'new', note: 'Map zooms all the way out when one place is far away', thread: [], created_at: t(0.2), username: 'tucker', mine: true, has_screenshot: true, context: ctx },
+    { id: 21, kind: 'bug', status: 'working', note: 'Too little space between Filters and the search box', thread: [], created_at: t(1), username: 'tucker', mine: true, has_screenshot: true, media_path: 'x/1.mov', context: ctx },
+    { id: 20, kind: 'bug', status: 'question', note: 'Friends list jumps', thread: [{ from: 'claude', text: 'Which list: Friends or Requests?', at: t(0.5) }], created_at: t(3), username: 'tucker', mine: true, has_screenshot: true, context: ctx },
+    { id: 19, kind: 'bug', status: 'fixed', note: 'Reactions pop up in the middle of the screen', thread: [{ from: 'claude', text: 'They now pop up right above the message.', at: t(2) }], created_at: t(6), username: 'tucker', mine: true, has_screenshot: false, hidden_at: t(1), context: ctx },
   ];
 }
 start();
