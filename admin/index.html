@@ -136,7 +136,7 @@
     <div class="top pin">
       <div><h1>Overview</h1><div class="sub" id="updated"></div></div>
       <label class="per"><span>Period</span><select id="per">
-        <option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="365">Last year</option>
+        <option value="7" selected>Last 7 days</option><option value="28">Last 28 days</option><option value="365">Last year</option>
       </select></label>
     </div>
     <div id="err" class="err"></div>
@@ -184,7 +184,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
-let per = 28, data = null, inv = null, email = '';
+let per = 7, data = null, inv = null, email = '';
 const OPEN = new Set(['invites_shared']);
 
 const SCREENS = {
