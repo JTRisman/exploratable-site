@@ -81,6 +81,7 @@
   .tc .t { font-weight:900; font-size:14.5px; grid-column:1; }
   .tc .s { font-size:12px; color:var(--muted); font-weight:700; grid-column:1; }
   .tc .plot { grid-column:1; grid-row:3; position:relative; height:96px; margin-top:6px; }
+  .plot .ptnum { font:800 11px Nunito, system-ui, sans-serif; fill:var(--text); paint-order:stroke; stroke:#fff; stroke-width:3px; stroke-linejoin:round; }
   .plot svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
   .tc .side { grid-column:2; grid-row:1/4; display:flex; flex-direction:column; align-items:flex-end; justify-content:center; text-align:right; gap:3px; }
   .tc .big { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.1; white-space:nowrap; }
@@ -351,13 +352,38 @@ function chgPill(c, lowerIsBetter) {
   const good = lowerIsBetter ? c < 0 : c > 0;
   return `<span class="chg ${c === 0 ? 'eq' : good ? 'up' : 'dn'}">${c > 0 ? '▲' : c < 0 ? '▼' : '='} ${Math.abs(c)}%</span>`;
 }
-function lineSvg(W, H, S) {
-  const all = S.flat().filter((v) => v != null), max = Math.max(1e-9, ...all, 0) || 1, n = S[0].length, pad = 4;
-  const x = (i) => (n === 1 ? W / 2 : (i / (n - 1)) * (W - 2) + 1), y = (v) => pad + (H - pad * 2) * (1 - v / max);
+// Numbers on the line (Tucker 2026-12-03): on the current period only (solid line), at each peak
+// and valley plus the first and last day; 7 and 28 days, never a year. Flat runs count once, and a
+// label too close to the one before is skipped so 28 days stays readable.
+const LABEL_PAD = 16;
+function turningPoints(a, x, minGap) {
+  const pts = [];
+  for (let i = 0; i < a.length; i++) {
+    const v = a[i]; if (v == null) continue;
+    if (i > 0 && a[i - 1] === v) continue; // middle of a flat run
+    let j = i; while (j + 1 < a.length && a[j + 1] === v) j++;
+    const prev = i > 0 ? a[i - 1] : null, next = j + 1 < a.length ? a[j + 1] : null;
+    const kind = prev == null || next == null ? (prev == null ? (next == null || v >= next ? 'hi' : 'lo') : (v >= prev ? 'hi' : 'lo'))
+      : v > prev && v > next ? 'hi' : v < prev && v < next ? 'lo' : null;
+    if (kind) pts.push({ i: prev == null || next == null ? (next == null ? j : i) : Math.round((i + j) / 2), v, kind });
+  }
+  const out = [];
+  for (const q of pts) { const last = out[out.length - 1]; if (!last || x(q.i) - x(last.i) >= minGap || q.i === a.length - 1) { if (last && x(q.i) - x(last.i) < minGap) out.pop(); out.push(q); } }
+  return out;
+}
+function lineSvg(W, H, S, fmtV, labels) {
+  const all = S.flat().filter((v) => v != null), max = Math.max(1e-9, ...all, 0) || 1, n = S[0].length;
+  const padT = labels ? LABEL_PAD : 4, padB = labels ? LABEL_PAD : 4;
+  const x = (i) => (n === 1 ? W / 2 : (i / (n - 1)) * (W - 2) + 1), y = (v) => padT + (H - padT - padB) * (1 - v / max);
   const path = (a) => a.map((v, i) => (v == null ? '' : `${i && a[i - 1] != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join('');
   const st = [['', 2.25, 1], ['6 4', 1.75, 0.75], ['2 3', 1.25, 0.55]];
-  return `<line x1="0" x2="${W}" y1="${H - pad}" y2="${H - pad}" stroke="var(--line)"/><line x1="0" x2="${W}" y1="${pad}" y2="${pad}" stroke="var(--line)"/>`
+  const nums = !labels ? '' : turningPoints(S[0], x, 24).map((q) => {
+    const tx = Math.min(W - 2, Math.max(2, x(q.i))), anchor = q.i === 0 ? 'start' : q.i === n - 1 ? 'end' : 'middle';
+    return `<text x="${tx.toFixed(1)}" y="${(q.kind === 'hi' ? y(q.v) - 6 : y(q.v) + 14).toFixed(1)}" text-anchor="${anchor}" class="ptnum">${esc(fmtV(q.v))}</text>`;
+  }).join('');
+  return `<line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" stroke="var(--line)"/><line x1="0" x2="${W}" y1="${padT}" y2="${padT}" stroke="var(--line)"/>`
     + S.map((a, k) => `<path d="${path(a)}" fill="none" stroke="${ink}" stroke-width="${st[k][1]}" stroke-dasharray="${st[k][0]}" stroke-opacity="${st[k][2]}" stroke-linecap="round" stroke-linejoin="round"/>`).reverse().join('')
+    + nums
     + `<line class="xh" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/><circle class="dot" r="4" fill="${ink}" stroke="#fff" stroke-width="2" visibility="hidden"/>`;
 }
 const PLOTS = new Map(); // plot id → { S, fmt }
@@ -366,13 +392,14 @@ function plotAll() {
   document.querySelectorAll('#dash .plot').forEach((el) => {
     const p = PLOTS.get(el.dataset.id), svg = el.querySelector('svg');
     const W = el.clientWidth, H = el.clientHeight; if (!p || !W) return;
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = lineSvg(W, H, p.S);
+    const labels = per !== 365, pad = labels ? LABEL_PAD : 4;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = lineSvg(W, H, p.S, p.fmt, labels);
     const tip = el.querySelector('.ttip'), xh = svg.querySelector('.xh'), dot = svg.querySelector('.dot'), n = p.S[0].length;
     const max = Math.max(1e-9, ...p.S.flat().filter((v) => v != null)) || 1;
     el.onmousemove = (e) => {
       const r = el.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / W) * (n - 1)))), x = (i / Math.max(1, n - 1)) * (W - 2) + 1;
       xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible');
-      if (p.S[0][i] != null) { dot.setAttribute('cx', x); dot.setAttribute('cy', 4 + (H - 8) * (1 - p.S[0][i] / max)); dot.setAttribute('visibility', 'visible'); } else dot.setAttribute('visibility', 'hidden');
+      if (p.S[0][i] != null) { dot.setAttribute('cx', x); dot.setAttribute('cy', pad + (H - pad * 2) * (1 - p.S[0][i] / max)); dot.setAttribute('visibility', 'visible'); } else dot.setAttribute('visibility', 'hidden');
       tip.innerHTML = `<b>${esc(pointLabel(i, 0))}</b><br>${NAMES[per].map((nm, k) => `${esc(nm)}: <b>${p.S[k][i] == null ? '–' : p.fmt(p.S[k][i])}</b>`).join('<br>')}`;
       tip.style.left = `${Math.min(W - 70, Math.max(70, x))}px`; tip.classList.remove('hidden');
     };
