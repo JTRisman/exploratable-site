@@ -295,7 +295,7 @@ function render() {
 
   $('billed').textContent = billed.length
     ? `Google bill loaded through ${billed[billed.length - 1].usage_date}. Compare “After free” with “Google bill” above; a big gap means the price table or logging needs a look.`
-    : 'Not connected yet. After the billing export is turned on and loaded (docs/google-billing-export.md), Google’s real monthly charges show in the “Google bill” column above.';
+    : 'Not connected yet. After the billing export is turned on and loaded (docs/history/google-billing-export.md), Google’s real monthly charges show in the “Google bill” column above.';
   $('cache').textContent = `${a.cache.toLocaleString()} answers this month came from the app’s memory instead of Google (free).`;
 }
 

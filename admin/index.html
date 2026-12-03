@@ -65,6 +65,54 @@
   td .bar { height:6px; border-radius:3px; background:var(--greenSoft); margin-top:4px; overflow:hidden; }
   td .bar i { display:block; height:100%; background:var(--green); border-radius:3px; }
   .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
+  /* Part 7 (2026-12-03): pinned Period dropdown + Invites section (trend charts). Approved
+     mock-up: mockups/part7-limits-and-funnel.html. Period solid, the one before dashed, the
+     one before that dotted; total + % change on the right (green better, red worse). */
+  :root { --seg:#EFE5DA; --bar:#2B1D16; }
+  .top.pin { position:sticky; top:var(--barH, 58px); z-index:10; background:var(--bg); margin:0 -16px; padding:12px 16px; box-shadow:0 1px 0 var(--line); }
+  .per { display:flex; align-items:center; gap:8px; font-weight:800; font-size:14px; color:var(--muted); }
+  .per select { font:inherit; font-size:16px; font-weight:800; color:var(--text); background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:9px 12px; min-height:44px; }
+  .per select:focus-visible, .step[role=button]:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+  h3 { font-size:15px; font-weight:900; margin:22px 0 8px; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; font-weight:700; color:var(--muted); margin:-2px 0 10px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .tg { display:grid; gap:10px; grid-template-columns:repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+  .tc { background:var(--card); border-radius:18px; padding:12px 14px 10px; display:grid; grid-template-columns:minmax(0,1fr) 92px; gap:2px 12px; min-width:0; }
+  .tc .t { font-weight:900; font-size:14.5px; grid-column:1; }
+  .tc .s { font-size:12px; color:var(--muted); font-weight:700; grid-column:1; }
+  .tc .plot { grid-column:1; grid-row:3; position:relative; height:96px; margin-top:6px; }
+  .plot svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .tc .side { grid-column:2; grid-row:1/4; display:flex; flex-direction:column; align-items:flex-end; justify-content:center; text-align:right; gap:3px; }
+  .tc .big { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.1; white-space:nowrap; }
+  .tc .vs { font-size:11px; color:var(--muted); font-weight:700; }
+  .tc .xl { grid-column:1; display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:var(--muted); margin-top:2px; }
+  .chg { font-weight:900; font-size:14px; border-radius:999px; padding:3px 8px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .chg.up { background:var(--greenSoft); color:var(--green); } .chg.dn { background:var(--redSoft); color:var(--red); } .chg.eq { background:var(--seg); color:var(--muted); }
+  .ttip { position:absolute; top:-6px; pointer-events:none; background:var(--bar); color:#fff; font-size:12px; font-weight:700; padding:6px 9px; border-radius:9px; white-space:nowrap; transform:translate(-50%, -100%); z-index:2; line-height:1.4; }
+  .ttip b { font-weight:900; }
+  .funnel { display:grid; gap:8px; }
+  .step { display:grid; grid-template-columns:minmax(0,190px) minmax(0,1fr) 70px; gap:12px; align-items:center; }
+  .step[role=button] { cursor:pointer; border-radius:12px; padding:4px 6px; margin:0 -6px; }
+  .step[role=button]:hover { background:var(--bg); }
+  .step .lab b { display:block; font-weight:900; font-size:15px; } .step .lab span { font-size:12.5px; color:var(--muted); font-weight:700; }
+  .chev { display:inline-block; width:16px; color:var(--muted); }
+  .track { height:34px; border-radius:10px; background:var(--greenSoft); position:relative; }
+  .track i { position:absolute; inset:0 auto 0 0; background:var(--green); border-radius:10px; display:flex; align-items:center; justify-content:flex-end; padding-right:8px; color:#fff; font-weight:900; font-style:normal; font-size:14px; white-space:nowrap; min-width:46px; }
+  .track.rt { background:var(--redSoft); } .track.rt i { background:var(--red); }
+  .step .pc { font-weight:900; font-variant-numeric:tabular-nums; text-align:right; font-size:14px; }
+  .step .pc small { display:block; color:var(--muted); font-weight:800; font-size:11.5px; }
+  .g { color:var(--green); } .r { color:var(--red); }
+  .stepx { display:grid; grid-template-columns:minmax(0,190px) minmax(0,1fr) 70px; gap:12px; align-items:center; margin:-2px 0 8px; }
+  .stepx .vs { font-size:11.5px; color:var(--muted); font-weight:700; padding-left:16px; }
+  .stepx .plot { position:relative; height:110px; }
+  .stepx .pc { text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+  .stepx .pc small { font-size:11px; color:var(--muted); font-weight:700; }
+  @media (max-width:600px) { .step { grid-template-columns:1fr 60px; } .step .track { grid-column:1/-1; grid-row:2; } .stepx { grid-template-columns:1fr; } .stepx .pc { align-items:flex-start; flex-direction:row; } }
+  .spark { display:block; width:100%; min-width:110px; height:30px; }
+  #top td:first-child, #top th:first-child { width:120px; white-space:nowrap; }
+  #top td:nth-child(2) { padding-right:18px; }
+  .scrollx { overflow-x:auto; }
+  .nohist { font-size:12px; color:var(--muted); font-weight:700; }
 </style>
 </head>
 <body>
@@ -83,18 +131,32 @@
   </section>
 
   <section id="dash" class="hidden">
-    <div class="top">
+    <div class="top pin">
       <div><h1>Overview</h1><div class="sub" id="updated"></div></div>
-      <div class="seg" role="group" aria-label="Period">
-        <button type="button" data-days="7">7 days</button>
-        <button type="button" data-days="30" aria-pressed="true">30 days</button>
-        <button type="button" data-days="90">90 days</button>
-      </div>
+      <label class="per"><span>Period</span><select id="per">
+        <option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="365">Last year</option>
+      </select></label>
     </div>
     <div id="err" class="err"></div>
 
     <h2>Needs you</h2>
     <div class="grid" id="needs"></div>
+
+    <h2>Invites</h2>
+    <div class="legend" id="legend"></div>
+    <div class="tg" id="g-top"></div>
+    <h3>From invite to regular</h3>
+    <div class="card"><div class="funnel" id="funnel"></div>
+      <p class="foot" style="margin-top:12px">Tap a step to open or close its trend chart. “Links opened” counts the web page for an invite link, plus the app when the link opens it. “Made a friend” = a friend besides the person who invited them, within 7 days of joining. “Still using it” = opened the app on any of days 7–14 after joining.</p></div>
+    <h3>Where invites are shared from</h3>
+    <div class="card"><div class="funnel" id="g-from"></div><p class="foot" style="margin-top:10px">Times shared from each place in the app. Tap a row to open its trend chart.</p></div>
+    <h3>Links opened</h3>
+    <div class="card"><div class="funnel" id="g-links"></div><p class="foot" style="margin-top:10px">Web page + app opens for each kind of link. Tap a row to open its trend chart.</p></div>
+    <h3>Limits hit</h3>
+    <div class="card"><div class="funnel" id="g-hits"></div><p class="foot" style="margin-top:10px">Times anyone hit each daily limit (lower is better). Tap a row to open its trend chart.</p></div>
+    <h3>Top inviters</h3>
+    <div class="card scrollx"><table id="top" style="min-width:420px"></table></div>
+    <p class="foot" id="histnote"></p>
 
     <h2>People</h2>
     <div class="grid" id="kpis"></div>
@@ -120,7 +182,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
-let days = 30, data = null, email = '';
+let per = 28, data = null, inv = null, email = '';
+const OPEN = new Set(['invites_shared']);
 
 const SCREENS = {
   '/': 'Places', '/find': 'Explore', '/plan': 'Plan', '/friends': 'Friends', '/place': 'Place page',
@@ -213,6 +276,7 @@ function render() {
     needTile(q.hours, 'Hours suggestions', 'App: Admin tools → Place reports'),
     needTile(q.review, 'Place-data fixes', 'Open Place review →', '/review/'),
     needTile(q.errors_1d, 'App errors today', 'App: Admin tools → Errors'),
+    ...(inv ? [needTile(inv.limit_people_today, 'Hit a daily limit today', 'See “Limits hit” below')] : []),
   ].join('');
   const back = t.joined_period_2d ? `${Math.round((t.came_back / t.joined_period_2d) * 100)}%` : '–';
   $('kpis').innerHTML = [
@@ -238,26 +302,182 @@ function render() {
 
 async function load() {
   $('err').textContent = '';
-  if (DEMO) { data = demoData(days); return render(); }
-  const { data: r, error } = await sb.rpc('admin_analytics', { p_days: days });
-  if (error) { $('err').textContent = error.message; return; }
-  data = r; render();
+  const days = per === 365 ? 90 : per; // "Day by day" keeps its own charts (up to 90 days) for now
+  if (DEMO) { data = demoData(days); inv = demoInvites(per); render(); return renderInvites(); }
+  const [a, b] = await Promise.all([
+    sb.rpc('admin_analytics', { p_days: days }),
+    sb.rpc('admin_invites', { p_period: per }),
+  ]);
+  if (a.error || b.error) { $('err').textContent = (a.error || b.error).message; }
+  if (b.data) inv = b.data;
+  if (a.data) { data = a.data; render(); }
+  if (inv) renderInvites();
 }
-document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => {
-  days = Number(b.dataset.days);
-  document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  load();
+$('per').addEventListener('change', (e) => { per = Number(e.target.value); load(); });
+// The pinned title + Period sit right under the admin top bar (taller when it wraps on phones).
+const setBarH = () => document.documentElement.style.setProperty('--barH', `${document.querySelector('.portal-bar')?.offsetHeight ?? 58}px`);
+new ResizeObserver(setBarH).observe($('portal-nav')); // the bar wraps on phones and after fonts load
+
+// ---------------------------------------------------------------------------------------------
+// Invites (Part 7). admin_invites gives every metric as 3 periods back to back, oldest first
+// (7 or 28 daily points each, or 52 weekly points for "Last year"); null = no number that day.
+// ---------------------------------------------------------------------------------------------
+const ink = 'var(--green)';
+const FROM_NAMES = { text_a_friend: 'Text a friend', share: 'Share button', menu: 'Menu → Invite friends', story_card: 'Invite picture (old)', other: 'Other' };
+const LINK_NAMES = { invite: 'Invite links', place: 'Shared places', list: 'Lists', plan: 'Plans' };
+const LIMIT_NAMES = { friend_requests: 'Friend requests', waiting_requests: '200 waiting requests', follows: 'Follows', invite_texts: 'Invites',
+  place_shares: 'Places shared', new_lists: 'New lists', list_people: 'People added to lists', new_plans: 'New plans',
+  plan_people: 'People added to plans', plan_joins: 'Plans joined with a code', new_chats: 'New chats', messages: 'Messages', contacts: 'Contacts checked' };
+const PREV = { 7: 'previous 7 days', 28: 'previous 28 days', 365: 'year before' };
+const NAMES = { 7: ['Last 7 days', '7 days before', '7 days before that'], 28: ['Last 28 days', '28 days before', '28 days before that'], 365: ['Last 12 months', 'Year before', '2 years before'] };
+const sum = (a) => a.reduce((x, y) => x + (y ?? 0), 0);
+const known = (a) => a.some((v) => v != null);
+const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
+// [this period, the one before, the one before that] for a metric (missing metric = all null)
+function sets(key) {
+  const v = inv.series[key] ?? Array(3 * inv.points).fill(null), n = inv.points;
+  return [v.slice(2 * n), v.slice(n, 2 * n), v.slice(0, n)];
+}
+const ratioSets = (a, b) => { const A = sets(a), B = sets(b); return A.map((x, k) => x.map((v, i) => (v == null || !B[k][i] ? null : v / B[k][i]))); };
+function pointLabel(i, k) {
+  const d = new Date(`${inv.first_day}T12:00:00`);
+  d.setDate(d.getDate() + ((2 - k) * inv.points + i) * (inv.weekly ? 7 : 1));
+  const f = (x) => x.toLocaleDateString('en-US', { weekday: inv.period === 7 ? 'short' : undefined, month: 'short', day: 'numeric' });
+  return inv.weekly ? `Week of ${f(d)}` : f(d);
+}
+function chgPill(c, lowerIsBetter) {
+  if (c == null) return '<span class="chg eq">–</span>';
+  const good = lowerIsBetter ? c < 0 : c > 0;
+  return `<span class="chg ${c === 0 ? 'eq' : good ? 'up' : 'dn'}">${c > 0 ? '▲' : c < 0 ? '▼' : '='} ${Math.abs(c)}%</span>`;
+}
+function lineSvg(W, H, S) {
+  const all = S.flat().filter((v) => v != null), max = Math.max(1e-9, ...all, 0) || 1, n = S[0].length, pad = 4;
+  const x = (i) => (n === 1 ? W / 2 : (i / (n - 1)) * (W - 2) + 1), y = (v) => pad + (H - pad * 2) * (1 - v / max);
+  const path = (a) => a.map((v, i) => (v == null ? '' : `${i && a[i - 1] != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join('');
+  const st = [['', 2.25, 1], ['6 4', 1.75, 0.75], ['2 3', 1.25, 0.55]];
+  return `<line x1="0" x2="${W}" y1="${H - pad}" y2="${H - pad}" stroke="var(--line)"/><line x1="0" x2="${W}" y1="${pad}" y2="${pad}" stroke="var(--line)"/>`
+    + S.map((a, k) => `<path d="${path(a)}" fill="none" stroke="${ink}" stroke-width="${st[k][1]}" stroke-dasharray="${st[k][0]}" stroke-opacity="${st[k][2]}" stroke-linecap="round" stroke-linejoin="round"/>`).reverse().join('')
+    + `<line class="xh" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/><circle class="dot" r="4" fill="${ink}" stroke="#fff" stroke-width="2" visibility="hidden"/>`;
+}
+const PLOTS = new Map(); // plot id → { S, fmt }
+function plotDiv(id, label) { return `<div class="plot" data-id="${esc(id)}"><svg role="img" aria-label="${esc(label)} trend"></svg><div class="ttip hidden"></div></div>`; }
+function plotAll() {
+  document.querySelectorAll('#dash .plot').forEach((el) => {
+    const p = PLOTS.get(el.dataset.id), svg = el.querySelector('svg');
+    const W = el.clientWidth, H = el.clientHeight; if (!p || !W) return;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = lineSvg(W, H, p.S);
+    const tip = el.querySelector('.ttip'), xh = svg.querySelector('.xh'), dot = svg.querySelector('.dot'), n = p.S[0].length;
+    const max = Math.max(1e-9, ...p.S.flat().filter((v) => v != null)) || 1;
+    el.onmousemove = (e) => {
+      const r = el.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / W) * (n - 1)))), x = (i / Math.max(1, n - 1)) * (W - 2) + 1;
+      xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible');
+      if (p.S[0][i] != null) { dot.setAttribute('cx', x); dot.setAttribute('cy', 4 + (H - 8) * (1 - p.S[0][i] / max)); dot.setAttribute('visibility', 'visible'); } else dot.setAttribute('visibility', 'hidden');
+      tip.innerHTML = `<b>${esc(pointLabel(i, 0))}</b><br>${NAMES[per].map((nm, k) => `${esc(nm)}: <b>${p.S[k][i] == null ? '–' : p.fmt(p.S[k][i])}</b>`).join('<br>')}`;
+      tip.style.left = `${Math.min(W - 70, Math.max(70, x))}px`; tip.classList.remove('hidden');
+    };
+    el.onmouseleave = () => { tip.classList.add('hidden'); xh.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); };
+  });
+}
+// A trend card: title, line chart, big number + change on the right.
+function card(id, t, sub, S, tot, fmtV, lowerIsBetter) {
+  PLOTS.set(id, { S, fmt: fmtV });
+  const c = tot[0] == null || tot[1] == null ? null : pct(tot[0], tot[1]);
+  return `<div class="tc"><div class="t">${esc(t)}</div><div class="s">${esc(sub)}</div>
+    ${plotDiv(id, t)}
+    <div class="side"><span class="big">${tot[0] == null ? '–' : fmtV(tot[0])}</span>${chgPill(c, lowerIsBetter)}<span class="vs">${known(S[1]) ? `vs ${esc(PREV[per])}` : 'Not enough history yet'}</span></div>
+    <div class="xl"><span>${esc(pointLabel(0, 0))}</span><span>${per === 365 ? 'This week' : 'Today'}</span></div></div>`;
+}
+// Bar rows (funnel style): bar per row, change vs before, tap to open the trend chart under it.
+function rows(list, { funnel = false } = {}) {
+  const T = list.map((m) => sets(m.key).map(sum)), max = Math.max(1, ...T.map((t) => t[0]));
+  return list.map((m, i) => {
+    const S = sets(m.key), c = known(S[1]) ? pct(T[i][0], T[i][1]) : null, open = OPEN.has(m.key);
+    let right;
+    if (funnel && i) {
+      const conv = T[i - 1][0] ? Math.round((T[i][0] / T[i - 1][0]) * 100) : null;
+      const conv2 = T[i - 1][1] ? Math.round((T[i][1] / T[i - 1][1]) * 100) : null;
+      const d = conv != null && conv2 != null && known(S[1]) ? conv - conv2 : null;
+      right = `${conv == null ? '–' : `${conv}%`}<small class="${d > 0 ? 'g' : d < 0 ? 'r' : ''}">${d == null ? 'of the step before' : `${d > 0 ? '▲ ' : d < 0 ? '▼ ' : ''}${Math.abs(d)} pts`}</small>`;
+    } else {
+      const good = m.lowerIsBetter ? c < 0 : c > 0;
+      right = `<span class="${c == null || c === 0 ? '' : good ? 'g' : 'r'}">${c == null ? '–' : `${c > 0 ? '▲' : c < 0 ? '▼' : '='} ${Math.abs(c)}%`}</span><small>vs before</small>`;
+    }
+    const width = funnel ? (T[0][0] ? (T[i][0] / T[0][0]) * 100 : 0) : (T[i][0] / max) * 100;
+    let html = `<div class="step" role="button" tabindex="0" aria-expanded="${open}" data-f="${esc(m.key)}"><div class="lab"><b><span class="chev">${open ? '▾' : '▸'}</span>${esc(m.t)}</b><span>${esc(m.s)}</span></div>
+      <div class="track${m.lowerIsBetter ? ' rt' : ''}"><i style="width:${Math.max(8, Math.round(width))}%">${fmt(T[i][0])}</i></div>
+      <div class="pc">${right}</div></div>`;
+    if (open) {
+      PLOTS.set(m.key, { S, fmt: (v) => fmt(v) });
+      html += `<div class="stepx"><div class="vs">Each ${per === 365 ? 'week' : 'day'}: ${esc(NAMES[per][0].toLowerCase())} solid, the period before dashed, the one before that dotted</div>
+        ${plotDiv(m.key, m.t)}<div class="pc">${funnel && i ? `${chgPill(c, m.lowerIsBetter)}<small>vs ${esc(PREV[per])}</small>` : ''}</div></div>`;
+    }
+    return html;
+  }).join('') || '<p class="sub">Nothing yet in this period.</p>';
+}
+function renderInvites() {
+  PLOTS.clear();
+  $('legend').innerHTML = NAMES[per].map((nm, k) => `<span><svg width="26" height="8"><line x1="1" x2="25" y1="4" y2="4" stroke="${ink}" stroke-width="${[2.25, 1.75, 1.25][k]}" stroke-dasharray="${['', '6 4', '2 3'][k]}" stroke-opacity="${[1, 0.75, 0.55][k]}" stroke-linecap="round"/></svg>${esc(nm)}</span>`).join('') + `<span>· Right: total and change vs ${esc(PREV[per])} (green = better, red = worse)</span>`;
+  // Active people: each day (or each week's different people for "Last year"). Big number:
+  // different people in the period; for a year, people in a typical week.
+  const actS = sets(inv.weekly ? 'active_7' : 'active');
+  const actTot = inv.weekly
+    ? actS.map((a) => (known(a) ? Math.round(sum(a) / a.filter((v) => v != null).length) : null))
+    : (inv.active_people ?? [null, null, null]).map((v) => (v == null ? null : Number(v)));
+  const joinS = sets('joined_code'), joinT = joinS.map((a) => (known(a) ? sum(a) : null));
+  const npaS = joinS.map((a, k) => a.map((v, i) => (v == null || !actS[k][i] ? null : v / actS[k][i])));
+  const npaT = joinT.map((j, k) => (j == null || !actTot[k] ? null : j / actTot[k]));
+  const sjS = ratioSets('share_join_sum', 'share_join_n');
+  const sjT = [0, 1, 2].map((k) => { const n = sum(sets('share_join_n')[k]); return n ? sum(sets('share_join_sum')[k]) / n : null; });
+  $('g-top').innerHTML =
+    card('npa', 'New people per active person', 'New accounts from invites ÷ people who used the app', npaS, npaT, (v) => v.toFixed(2)) +
+    card('jwc', 'Joined with a code', 'New accounts that used someone’s invite', joinS, joinT, (v) => fmt(v)) +
+    card('stj', 'Share → join', 'Typical days from shared invite to new account', sjS, sjT, (v) => `${v.toFixed(1)} d`, true) +
+    card('act', 'Active people', inv.weekly ? 'Different people each week · big number = a typical week' : 'Each day · big number = different people in the period', actS, actTot, (v) => fmt(Math.round(v)));
+  $('funnel').innerHTML = rows([
+    { key: 'invites_shared', t: 'Invites shared', s: 'Times someone shared their invite' },
+    { key: 'link_open:invite', t: 'Links opened', s: 'Invite links opened (web page + app)' },
+    { key: 'joined_code', t: 'Joined with a code', s: 'New accounts from an invite' },
+    { key: 'joined_friend', t: 'Made a friend', s: 'Of those, another friend within 7 days' },
+    { key: 'joined_still', t: 'Still using it', s: 'Of those, opened the app on days 7–14' },
+  ], { funnel: true });
+  const keysOf = (prefix) => Object.keys(inv.series).filter((k) => k.startsWith(prefix)).sort((a, b) => sum(sets(b)[0]) - sum(sets(a)[0]));
+  $('g-from').innerHTML = rows(keysOf('from:').map((k) => ({ key: k, t: FROM_NAMES[k.slice(5)] ?? k.slice(5).replace(/_/g, ' '), s: 'Times shared' })));
+  $('g-links').innerHTML = rows([
+    ...['invite', 'place', 'list', 'plan'].map((k) => ({ key: `link_open:${k}`, t: LINK_NAMES[k], s: 'Web page + app opens' })),
+    { key: 'link_wrong', t: 'Wrong codes', s: 'Made-up codes tried (alarm at 200 in an hour)', lowerIsBetter: true },
+  ]);
+  $('g-hits').innerHTML = rows([
+    { key: 'limit_hit_all', t: 'All limits', s: 'Times anyone hit a daily limit', lowerIsBetter: true },
+    ...keysOf('limit_hit:').map((k) => ({ key: k, t: LIMIT_NAMES[k.slice(10)] ?? k.slice(10), s: 'Times hit', lowerIsBetter: true })),
+  ]);
+  $('top').innerHTML = inv.top_inviters.length
+    ? `<tr><th>Inviter</th><th>${esc(NAMES[per][0])}</th><th class="n">Shared</th><th class="n">Joined</th><th class="n">Change</th></tr>` + inv.top_inviters.map((t) => {
+      const sp = t.spark ?? [], half = sp.length / 2, a = sp.slice(half), b = sp.slice(0, half), mx = Math.max(1, ...sp);
+      const pth = (z) => z.map((v, j) => `${j ? 'L' : 'M'}${((j / Math.max(1, z.length - 1)) * 108 + 1).toFixed(1)},${(24 - (v / mx) * 22).toFixed(1)}`).join('');
+      return `<tr><td>@${esc(t.username)}</td><td><svg class="spark" viewBox="0 0 110 26" preserveAspectRatio="none" aria-hidden="true"><path d="${pth(b)}" fill="none" stroke="${ink}" stroke-width="1.25" stroke-dasharray="4 3" stroke-opacity=".6" vector-effect="non-scaling-stroke"/><path d="${pth(a)}" fill="none" stroke="${ink}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></td>
+        <td class="n">${fmt(t.shared)}</td><td class="n">${fmt(t.joined)}</td><td class="n">${chgPill(pct(t.shared + t.joined, t.shared_before + t.joined_before))}</td></tr>`;
+    }).join('')
+    : '<tr><td class="sub">Nobody has shared an invite in this period yet.</td></tr>';
+  $('histnote').textContent = `Invite numbers are kept from ${new Date(`${inv.history_from}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Older periods (dashed and dotted lines) fill in over time.`;
+  plotAll();
+}
+document.querySelectorAll('.funnel').forEach((f) => {
+  const toggle = (el) => { const id = el.dataset.f; OPEN.has(id) ? OPEN.delete(id) : OPEN.add(id); renderInvites(); document.querySelector(`.step[data-f="${CSS.escape(id)}"]`)?.focus(); };
+  f.addEventListener('click', (e) => { const el = e.target.closest('.step'); if (el) toggle(el); });
+  f.addEventListener('keydown', (e) => { const el = e.target.closest('.step'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(el); } });
 });
+new ResizeObserver(() => { if (inv) plotAll(); }).observe($('dash'));
 
 async function start() {
   mountNav('overview', null);
-  if (DEMO) { $('dash').classList.remove('hidden'); email = 'demo@example.com'; return load(); }
+  if (DEMO) { $('dash').classList.remove('hidden'); setBarH(); email = 'demo@example.com'; return load(); }
   const { data: s } = await sb.auth.getSession();
   if (!s.session) { $('signin').classList.remove('hidden'); return; }
   email = s.session.user.email;
   mountNav('overview', email);
   const ok = await adminCodeStep(sb, $('mfa'));
   $('dash').classList.remove('hidden');
+  setBarH();
   if (!ok) { $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
   await load();
 }
@@ -270,6 +490,21 @@ $('form').onsubmit = async (e) => {
   $('signin').classList.add('hidden'); start();
 };
 
+function demoInvites(p) {
+  const pts = p === 365 ? 52 : p, wk = p === 365 ? 7 : 1, N = 3 * pts;
+  let seed = p;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const mk = (base, grow, known = N) => Array.from({ length: N }, (_, i) => (i < N - known ? null : Math.round(base * wk * Math.pow(1 + grow, i / pts - 2) * (0.7 + rnd() * 0.6) * 10) / 10)).map((v) => (v == null ? null : Math.round(v)));
+  const first = new Date(); first.setDate(first.getDate() - (N * wk - 1));
+  return { period: p, weekly: p === 365, points: pts, first_day: first.toISOString().slice(0, 10), history_from: '2026-09-05',
+    active_people: p === 365 ? [null, null, null] : [26, 18, 15], limit_people_today: 2,
+    series: { invites_shared: mk(3.4, 0.2), 'link_open:invite': mk(2.1, 0.18), joined_code: mk(0.6, 0.25), joined_friend: mk(0.5, 0.22), joined_still: mk(0.32, -0.05),
+      share_join_sum: mk(2, 0.08), share_join_n: mk(0.6, 0), active: mk(14, 0.12, p === 365 ? 13 : N), active_7: mk(30 / wk, 0.12, p === 365 ? 13 : N),
+      'from:text_a_friend': mk(1.6, 0.3), 'from:share': mk(1.1, 0.1), 'from:menu': mk(0.35, -0.15),
+      'link_open:place': mk(8, 0.1), 'link_open:list': mk(2, -0.08), 'link_open:plan': mk(1.8, 0.3), link_wrong: mk(0.2, 0),
+      limit_hit_all: mk(0.5, -0.2), 'limit_hit:friend_requests': mk(0.25, -0.1), 'limit_hit:place_shares': mk(0.14, 0.2) },
+    top_inviters: [['tucker', 9, 3], ['maya', 6, 2], ['sam.eats', 4, 1]].map(([username, shared, joined]) => ({ username, shared, joined, shared_before: shared - 2, joined_before: joined, spark: Array.from({ length: 2 * pts }, () => Math.round(rnd() * 3)) })) };
+}
 function demoData(n) {
   const daily = Array.from({ length: n }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (n - 1 - i));

@@ -246,6 +246,18 @@ app.addEventListener('click', (e) => {
     return;
   }
   app.innerHTML = '<p class="lede">Loading…</p>';
+  // Part 7: count the visit (kind of link + whether the code is real + the day; nothing about
+  // the visitor). keepalive: it still arrives if an iPhone is sent on to the App Store.
+  fetch(`${cfg.supabaseUrl}/rest/v1/rpc/log_link_open`, {
+    method: 'POST',
+    keepalive: true,
+    headers: {
+      apikey: cfg.publishableKey,
+      Authorization: `Bearer ${cfg.publishableKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_kind: r.kind, p_code: r.code, p_via: 'web' }),
+  }).catch(() => {});
   try {
     const fn = { p: 'web_plan', l: 'web_list', s: 'web_place_share', i: 'web_invite' }[r.kind];
     const d = await rpc(fn, r.code);
