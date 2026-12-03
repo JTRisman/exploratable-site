@@ -68,13 +68,13 @@
   .tc { background:var(--card); border-radius:18px; padding:12px 14px 10px; display:grid; grid-template-columns:minmax(0,1fr) 92px; gap:2px 12px; min-width:0; }
   .tc .t { font-weight:900; font-size:14.5px; grid-column:1; }
   .tc .s { font-size:12px; color:var(--muted); font-weight:700; grid-column:1; }
-  .tc .plot { grid-column:1; grid-row:3; position:relative; height:120px; margin-top:6px; }
+  .tc .plot { grid-column:1; grid-row:3; position:relative; height:140px; margin-top:6px; }
+  .plot .axnum { font:700 11px Nunito, system-ui, sans-serif; fill:var(--muted); font-variant-numeric:tabular-nums; }
   .plot .ptnum { font:800 11px Nunito, system-ui, sans-serif; fill:var(--text); paint-order:stroke; stroke:#fff; stroke-width:3px; stroke-linejoin:round; }
   .plot svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
   .tc .side { grid-column:2; grid-row:1/4; display:flex; flex-direction:column; align-items:flex-end; justify-content:center; text-align:right; gap:3px; }
   .tc .big { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.1; white-space:nowrap; }
   .tc .vs { font-size:11px; color:var(--muted); font-weight:700; }
-  .tc .xl { grid-column:1; display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:var(--muted); margin-top:2px; }
   .chg { font-weight:900; font-size:14px; border-radius:999px; padding:3px 8px; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .chg.up { background:var(--greenSoft); color:var(--green); } .chg.dn { background:var(--redSoft); color:var(--red); } .chg.eq { background:var(--seg); color:var(--muted); }
   .ttip { position:absolute; top:-6px; pointer-events:none; background:var(--bar); color:#fff; font-size:12px; font-weight:700; padding:6px 9px; border-radius:9px; white-space:nowrap; transform:translate(-50%, -100%); z-index:2; line-height:1.4; }
@@ -94,7 +94,7 @@
   .g { color:var(--green); } .r { color:var(--red); }
   .stepx { display:grid; grid-template-columns:minmax(0,190px) minmax(0,1fr) 70px; gap:12px; align-items:center; margin:-2px 0 8px; }
   .stepx .vs { font-size:11.5px; color:var(--muted); font-weight:700; padding-left:16px; }
-  .stepx .plot { position:relative; height:110px; }
+  .stepx .plot { position:relative; height:130px; }
   .stepx .pc { text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
   .stepx .pc small { font-size:11px; color:var(--muted); font-weight:700; }
   @media (max-width:600px) { .step { grid-template-columns:1fr 60px; } .step .track { grid-column:1/-1; grid-row:2; } .stepx { grid-template-columns:1fr; } .stepx .pc { align-items:flex-start; flex-direction:row; } }
@@ -287,9 +287,13 @@ function sets(key) {
   return [v.slice(2 * n), v.slice(n, 2 * n), v.slice(0, n)];
 }
 const ratioSets = (a, b) => { const A = sets(a), B = sets(b); return A.map((x, k) => x.map((v, i) => (v == null || !B[k][i] ? null : v / B[k][i]))); };
-function pointLabel(i, k) {
+function pointDate(i, k) {
   const d = new Date(`${inv.first_day}T12:00:00`);
   d.setDate(d.getDate() + ((2 - k) * inv.points + i) * (inv.weekly ? 7 : 1));
+  return d;
+}
+function pointLabel(i, k) {
+  const d = pointDate(i, k);
   const f = (x) => x.toLocaleDateString('en-US', { weekday: inv.period === 7 ? 'short' : undefined, month: 'short', day: 'numeric' });
   return inv.weekly ? `Week of ${f(d)}` : f(d);
 }
@@ -317,10 +321,28 @@ function turningPoints(a, x, minGap) {
   for (const q of pts) { const last = out[out.length - 1]; if (!last || x(q.i) - x(last.i) >= minGap || q.i === a.length - 1) { if (last && x(q.i) - x(last.i) < minGap) out.pop(); out.push(q); } }
   return out;
 }
-function lineSvg(W, H, S, fmtV, labels) {
+// Date axis under every chart (Tucker 2026-12-03): a small tick for each day (each week for a
+// year) and MM/DD under the ticks, as many as fit (always the last one).
+const AXIS = 20;
+function geom(W, H, S, labels) {
   const all = S.flat().filter((v) => v != null), max = Math.max(1e-9, ...all, 0) || 1, n = S[0].length;
-  const padT = labels ? LABEL_PAD : 4, padB = labels ? LABEL_PAD : 4;
-  const x = (i) => (n === 1 ? W / 2 : (i / (n - 1)) * (W - 2) + 1), y = (v) => padT + (H - padT - padB) * (1 - v / max);
+  const padT = labels ? LABEL_PAD : 4, padB = (labels ? LABEL_PAD : 4) + AXIS;
+  const x = (i) => (n === 1 ? W / 2 : (i / (n - 1)) * (W - 12) + 6), y = (v) => padT + (H - padT - padB) * (1 - v / max);
+  return { max, n, padT, padB, x, y };
+}
+function axisSvg(W, H, g) {
+  const base = g.y(0), dx = g.n > 1 ? g.x(1) - g.x(0) : W, step = Math.max(1, Math.ceil(34 / dx));
+  const mmdd = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  let out = '';
+  for (let i = 0; i < g.n; i++) {
+    const lab = (g.n - 1 - i) % step === 0, xi = g.x(i).toFixed(1);
+    out += `<line x1="${xi}" x2="${xi}" y1="${base.toFixed(1)}" y2="${(base + (lab ? 5 : 3)).toFixed(1)}" stroke="var(--muted)" stroke-opacity="${lab ? 0.8 : 0.45}"/>`;
+    if (lab) out += `<text x="${xi}" y="${H - 3}" text-anchor="middle" class="axnum">${mmdd(pointDate(i, 0))}</text>`;
+  }
+  return out;
+}
+function lineSvg(W, H, S, fmtV, labels) {
+  const g = geom(W, H, S, labels), { n, padT, padB, x, y } = g;
   const path = (a) => a.map((v, i) => (v == null ? '' : `${i && a[i - 1] != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join('');
   const st = [['', 2.25, 1], ['6 4', 1.75, 0.75], ['2 3', 1.25, 0.55]];
   // Every day when the days are far enough apart (7 days; Tucker 2026-12-03), else peaks and valleys.
@@ -332,7 +354,7 @@ function lineSvg(W, H, S, fmtV, labels) {
     const tx = Math.min(W - 2, Math.max(2, x(q.i))), anchor = q.i === 0 ? 'start' : q.i === n - 1 ? 'end' : 'middle';
     return `<text x="${tx.toFixed(1)}" y="${(q.kind === 'hi' ? y(q.v) - 6 : y(q.v) + 14).toFixed(1)}" text-anchor="${anchor}" class="ptnum">${esc(fmtV(q.v))}</text>`;
   }).join('');
-  return `<line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" stroke="var(--line)"/><line x1="0" x2="${W}" y1="${padT}" y2="${padT}" stroke="var(--line)"/>`
+  return `<line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" stroke="var(--line)"/>${axisSvg(W, H, g)}<line x1="0" x2="${W}" y1="${padT}" y2="${padT}" stroke="var(--line)"/>`
     + S.map((a, k) => `<path d="${path(a)}" fill="none" stroke="${ink}" stroke-width="${st[k][1]}" stroke-dasharray="${st[k][0]}" stroke-opacity="${st[k][2]}" stroke-linecap="round" stroke-linejoin="round"/>`).reverse().join('')
     + nums
     + `<line class="xh" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/><circle class="dot" r="4" fill="${ink}" stroke="#fff" stroke-width="2" visibility="hidden"/>`;
@@ -343,14 +365,14 @@ function plotAll() {
   document.querySelectorAll('#dash .plot').forEach((el) => {
     const p = PLOTS.get(el.dataset.id), svg = el.querySelector('svg');
     const W = el.clientWidth, H = el.clientHeight; if (!p || !W) return;
-    const labels = per !== 365, pad = labels ? LABEL_PAD : 4;
+    const labels = per !== 365;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = lineSvg(W, H, p.S, p.fmt, labels);
     const tip = el.querySelector('.ttip'), xh = svg.querySelector('.xh'), dot = svg.querySelector('.dot'), n = p.S[0].length;
-    const max = Math.max(1e-9, ...p.S.flat().filter((v) => v != null)) || 1;
+    const g = geom(W, H, p.S, labels);
     el.onmousemove = (e) => {
-      const r = el.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / W) * (n - 1)))), x = (i / Math.max(1, n - 1)) * (W - 2) + 1;
+      const r = el.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left - 6) / (W - 12)) * (n - 1)))), x = g.x(i);
       xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible');
-      if (p.S[0][i] != null) { dot.setAttribute('cx', x); dot.setAttribute('cy', pad + (H - pad * 2) * (1 - p.S[0][i] / max)); dot.setAttribute('visibility', 'visible'); } else dot.setAttribute('visibility', 'hidden');
+      if (p.S[0][i] != null) { dot.setAttribute('cx', x); dot.setAttribute('cy', g.y(p.S[0][i])); dot.setAttribute('visibility', 'visible'); } else dot.setAttribute('visibility', 'hidden');
       tip.innerHTML = `<b>${esc(pointLabel(i, 0))}</b><br>${NAMES[per].map((nm, k) => `${esc(nm)}: <b>${p.S[k][i] == null ? '–' : p.fmt(p.S[k][i])}</b>`).join('<br>')}`;
       tip.style.left = `${Math.min(W - 70, Math.max(70, x))}px`; tip.classList.remove('hidden');
     };
@@ -363,8 +385,7 @@ function card(id, t, sub, S, tot, fmtV, lowerIsBetter) {
   const c = tot[0] == null || tot[1] == null ? null : pct(tot[0], tot[1]);
   return `<div class="tc"><div class="t">${esc(t)}</div><div class="s">${esc(sub)}</div>
     ${plotDiv(id, t)}
-    <div class="side"><span class="big">${tot[0] == null ? '–' : fmtV(tot[0])}</span>${chgPill(c, lowerIsBetter)}<span class="vs">${known(S[1]) ? `vs ${esc(PREV[per])}` : 'Not enough history yet'}</span></div>
-    <div class="xl"><span>${esc(pointLabel(0, 0))}</span><span>${per === 365 ? 'This week' : 'Today'}</span></div></div>`;
+    <div class="side"><span class="big">${tot[0] == null ? '–' : fmtV(tot[0])}</span>${chgPill(c, lowerIsBetter)}<span class="vs">${known(S[1]) ? `vs ${esc(PREV[per])}` : 'Not enough history yet'}</span></div></div>`;
 }
 // Bar rows (funnel style): bar per row, change vs before, tap to open the trend chart under it.
 // Row arrow drawn as an icon (Tucker 2026-12-03: no typed ▸/▾): points right when closed, down when open.
