@@ -78,6 +78,10 @@
   .send { font-weight:800; font-size:13px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:8px 14px; }
   .send:disabled { opacity:.4; cursor:default; }
   .ghost:disabled { opacity:.5; cursor:default; }
+  .bug.isHidden { opacity:.55; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--text); color:#fff; font-weight:800; font-size:14px; border-radius:999px; padding:10px 18px; display:flex; gap:14px; align-items:center; z-index:60; box-shadow:0 6px 20px rgba(0,0,0,.18); }
+  .toast.bad { background:var(--red); }
+  .toast button { border:0; background:none; color:#fff; font:inherit; text-decoration:underline; cursor:pointer; padding:0; }
   .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
 </style>
 </head>
@@ -176,7 +180,7 @@ function card(r) {
     r.media_path ? `<button type="button" class="ghost" data-video="${esc(r.media_path)}">Play recording</button>` : '',
     !r.has_screenshot && !r.media_path ? `<div class="gone">${r.hidden_at ? 'Screenshot removed when hidden' : 'No screenshot kept for this one'}</div>` : '',
   ].join('');
-  return `<article class="bug">
+  return `<article class="bug${r.hidden_at ? ' isHidden' : ''}">
     <div class="col">
       <div class="lab">THE BUG</div>
       <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
@@ -192,24 +196,42 @@ function card(r) {
   </article>`;
 }
 // Hide / Unhide and replies use the tester's own functions, so they work on your own reports only.
+// A message at the bottom of the screen always says what happened (Tucker 2026-12-03: Hide
+// "didn't do anything" — the card stayed put on All and any error showed at the top, out of view).
+let toastTimer;
+function toast(text, bad, undo) {
+  document.querySelector('.toast')?.remove(); clearTimeout(toastTimer);
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.setAttribute('role', 'status');
+  t.innerHTML = `<span>${esc(text)}</span>`;
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = () => { t.remove(); undo(); }; t.append(b); }
+  document.body.append(t);
+  toastTimer = setTimeout(() => t.remove(), bad ? 9000 : 6000);
+}
 async function setHidden(btn) {
   const id = Number(btn.dataset.hide), on = btn.dataset.on === '1';
-  btn.disabled = true;
-  const r = rows.find((x) => x.id === id);
-  if (!DEMO) {
-    const { error } = await sb.rpc('set_bug_report_hidden', { p_id: id, p_hidden: on });
-    if (error) { btn.disabled = false; $('err').textContent = error.message; return; }
-  }
-  if (r) r.hidden_at = on ? new Date().toISOString() : null;
+  btn.disabled = true; btn.textContent = on ? 'Hiding…' : 'Unhiding…';
+  if (!(await hideCall(id, on))) { render(); return; }
+  toast(on ? `#${id} hidden` : `#${id} back in the list`, false, () => hideCall(id, !on).then(() => render()));
   render();
+}
+async function hideCall(id, on) {
+  if (!DEMO) {
+    await sb.auth.getSession(); // refreshes the sign-in if the page sat open a long time
+    const { error } = await sb.rpc('set_bug_report_hidden', { p_id: id, p_hidden: on });
+    if (error) { toast(`Couldn't ${on ? 'hide' : 'unhide'} #${id}: ${error.message}`, true); return false; }
+  }
+  const r = rows.find((x) => x.id === id);
+  if (r) { r.hidden_at = on ? new Date().toISOString() : null; if (on) { r.has_screenshot = false; shots.delete(id); } }
+  return true;
 }
 async function sendReply(form, t, go) {
   const id = Number(form.dataset.reply), text = t.value.trim();
   if (!text) return;
   go.disabled = true; go.textContent = 'Sending…';
   if (!DEMO) {
+    await sb.auth.getSession();
     const { error } = await sb.rpc('reply_bug_report', { p_id: id, p_text: text });
-    if (error) { go.disabled = false; go.textContent = 'Send to Claude'; $('err').textContent = error.message; return; }
+    if (error) { go.disabled = false; go.textContent = 'Send to Claude'; toast(`Couldn't send: ${error.message}`, true); return; }
   }
   const r = rows.find((x) => x.id === id);
   if (r) { r.thread = [...(r.thread || []), { from: 'you', text, at: new Date().toISOString() }]; r.status = 'new'; }
