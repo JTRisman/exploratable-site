@@ -132,6 +132,7 @@
 </main>
 
 <script src="config.js"></script>
+<script src="../shared/captcha.js"></script>
 <script type="module">
 import { mountNav, portalClient } from '../shared/portal.js';
 import { adminCodeStep } from '../shared/admin-code.js';
@@ -203,7 +204,9 @@ function showSignIn() { $('signin').classList.remove('hidden'); $('dash').classL
 $('form').onsubmit = async (e) => {
   e.preventDefault();
   $('formErr').textContent = '';
-  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  let captchaToken;
+  try { captchaToken = await window.getCaptchaToken(); } catch (err) { $('formErr').textContent = err.message; return; }
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value, options: { captchaToken } });
   if (error) { $('formErr').textContent = error.message; return; }
   $('signin').classList.add('hidden');
   start();
