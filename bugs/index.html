@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Bug reports – Exploratable admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/portal.css">
+<!--
+  Bug reports (Tucker 2026-12-03): every tester's screenshot reports, newest first — who sent it,
+  where it stands, the note, Claude's replies, the phone/app it came from, the screenshot (loaded on
+  tap; deleted once fixed) and any screen recording. Admins only (admin_bug_reports(), 2-step code).
+  Layout check on this Mac only: http://localhost:8765/bugs/?demo
+-->
+<style>
+  :root { --bg:#FFF7EF; --card:#fff; --text:#2B1D16; --muted:#8A776B; --line:#F1E6DB;
+          --green:#1E7F4F; --greenSoft:#E3F1E8; --red:#B42318; --redSoft:#FDECEA; --amber:#B45309; --amberSoft:#FEF3C7; --fill:#F1EBE4; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Nunito, system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); }
+  h1 { margin:0 0 2px; font-size:28px; font-weight:900; }
+  .sub { color:var(--muted); font-size:14px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .card { background:var(--card); border-radius:20px; padding:16px 18px; }
+  .hidden { display:none !important; }
+  form { display:flex; flex-direction:column; gap:10px; max-width:360px; }
+  input[type=email], input[type=password] { font:inherit; font-size:16px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:#fff; }
+  button { font:inherit; cursor:pointer; }
+  .primary { font-weight:800; font-size:16px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:12px 18px; }
+  .err { color:var(--red); font-weight:700; }
+  .seg { display:flex; flex-wrap:wrap; background:#EFE5DA; border-radius:12px; padding:3px; gap:2px; }
+  .seg button { border:0; background:none; font-weight:800; font-size:14px; padding:7px 12px; border-radius:9px; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:#fff; color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .seg .c { font-variant-numeric:tabular-nums; opacity:.75; margin-left:3px; }
+  .search { font:inherit; font-size:15px; padding:9px 14px; border-radius:999px; border:1.5px solid var(--line); background:#fff; min-width:0; width:240px; max-width:100%; }
+  .list { display:flex; flex-direction:column; gap:10px; }
+  .bug { background:var(--card); border-radius:20px; padding:14px 16px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 16px; }
+  .bug .meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--muted); font-weight:700; }
+  .pill { border-radius:999px; padding:3px 10px; font-size:12.5px; font-weight:900; }
+  .s-new { background:var(--fill); color:var(--muted); } .s-working { background:var(--amberSoft); color:var(--amber); }
+  .s-fixed { background:var(--greenSoft); color:var(--green); } .s-question { background:var(--redSoft); color:var(--red); }
+  .s-closed { background:var(--fill); color:var(--muted); }
+  .tagx { border:1.5px solid var(--line); border-radius:999px; padding:1px 8px; font-size:12px; font-weight:800; color:var(--muted); }
+  .id { font-weight:900; color:var(--text); font-variant-numeric:tabular-nums; }
+  .note { grid-column:1; font-size:15.5px; font-weight:600; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .thread { grid-column:1; display:flex; flex-direction:column; gap:6px; }
+  .msg { border-radius:14px; padding:8px 12px; font-size:14px; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .msg b { display:block; font-size:12px; color:var(--muted); font-weight:900; }
+  .msg.claude { background:var(--greenSoft); } .msg.you { background:var(--fill); }
+  .details { grid-column:1; font-size:12.5px; color:var(--muted); font-weight:600; }
+  .side { grid-column:2; grid-row:1 / span 4; display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
+  .shot { width:110px; border-radius:12px; border:1.5px solid var(--line); background:var(--fill); display:block; }
+  .ghost { border:1.5px solid var(--line); background:#fff; color:var(--text); font-weight:800; font-size:13px; border-radius:999px; padding:6px 12px; }
+  .gone { font-size:12px; color:var(--muted); font-weight:700; max-width:120px; text-align:right; }
+  video { width:220px; max-width:100%; border-radius:12px; background:#000; }
+  @media (max-width:640px) { .bug { grid-template-columns:1fr; } .side { grid-column:1; grid-row:auto; align-items:flex-start; flex-direction:row; flex-wrap:wrap; } }
+  .empty { text-align:center; color:var(--muted); font-weight:700; padding:40px 0; }
+  .lightbox { position:fixed; inset:0; background:rgba(43,29,22,.75); display:grid; place-items:center; z-index:50; padding:20px; }
+  .lightbox img { max-height:92vh; max-width:100%; border-radius:16px; }
+  .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
+</style>
+</head>
+<body>
+<header id="portal-nav"></header>
+<main>
+  <section id="mfa" class="card hidden"></section>
+  <section id="signin" class="card hidden">
+    <h1 style="font-size:24px">Exploratable admin</h1>
+    <p class="sub">Sign in with your Exploratable email and password (admins only). You stay signed in on this browser, on every admin page.</p>
+    <form id="form">
+      <input id="email" type="email" autocomplete="username" placeholder="Email" required>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+      <button class="primary" type="submit">Sign in</button>
+      <div id="formErr" class="err"></div>
+    </form>
+  </section>
+
+  <section id="dash" class="hidden">
+    <div class="top">
+      <div><h1>Bug reports</h1><div class="sub" id="updated"></div></div>
+      <input class="search" id="q" type="search" placeholder="Search notes or @name" aria-label="Search bug reports">
+    </div>
+    <div class="seg" role="group" aria-label="Show" id="seg"></div>
+    <div id="err" class="err"></div>
+    <div class="list" id="list" style="margin-top:14px"></div>
+    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are deleted once a report is fixed, so older ones show text only. “Hidden” = the tester hid it on My bug reports after checking.</p>
+  </section>
+</main>
+<script src="../spend/config.js"></script>
+<script src="../shared/captcha.js"></script>
+<script type="module">
+import { mountNav, portalClient } from '../shared/portal.js';
+import { adminCodeStep } from '../shared/admin-code.js';
+const sb = portalClient();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
+const STATUS = { new: 'Waiting for Claude', working: 'Claude is on it', fixed: 'Fixed', question: 'Question for tester', closed: 'Closed' };
+const FILTERS = [['open', 'Open'], ['new', 'Waiting'], ['working', 'On it'], ['question', 'Question'], ['fixed', 'Fixed'], ['hidden', 'Hidden'], ['all', 'All']];
+let rows = [], filter = 'open', email = '';
+
+const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function matches(r) {
+  if (filter === 'all') return true;
+  if (filter === 'hidden') return !!r.hidden_at;
+  if (r.hidden_at) return false;
+  if (filter === 'open') return r.status !== 'fixed' && r.status !== 'closed';
+  return r.status === filter;
+}
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const counts = Object.fromEntries(FILTERS.map(([k]) => [k, 0]));
+  for (const r of rows) for (const [k] of FILTERS) { const f = filter; filter = k; if (matches(r)) counts[k]++; filter = f; }
+  $('seg').innerHTML = FILTERS.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${l}<span class="c">${counts[k]}</span></button>`).join('');
+  $('seg').querySelectorAll('button').forEach((b) => b.onclick = () => { filter = b.dataset.f; render(); });
+  const shown = rows.filter(matches).filter((r) => !q || (r.note || '').toLowerCase().includes(q) || ('@' + (r.username || '')).includes(q) || (r.thread || []).some((m) => (m.text || '').toLowerCase().includes(q)));
+  $('list').innerHTML = shown.length ? shown.map(card).join('') : '<div class="empty">Nothing here.</div>';
+  $('list').querySelectorAll('[data-shot]').forEach((b) => b.onclick = () => showShot(b));
+  $('list').querySelectorAll('[data-video]').forEach((b) => b.onclick = () => playVideo(b));
+  const waiting = rows.filter((r) => r.status === 'new').length;
+  mountNav('bugs', email, waiting ? { bugs: waiting } : {});
+}
+function card(r) {
+  const c = r.context || {}, app = c.app || {}, dev = c.device || {};
+  const details = [c.screen && `Screen ${c.screen}`, app.version && `v${app.version} (${app.build})${app.isExpoGo ? ' · Expo Go' : ''}`, app.updateCreatedAt && `fix from ${when(app.updateCreatedAt)}`, dev.model && `${dev.model}${dev.os ? ' · ' + dev.os : ''}`].filter(Boolean).join(' · ');
+  const thread = (r.thread || []).map((m) => `<div class="msg ${m.from === 'claude' ? 'claude' : 'you'}"><b>${m.from === 'claude' ? 'Claude' : '@' + esc(r.username || 'tester')}${m.at ? ' · ' + when(m.at) : ''}</b>${esc(m.text)}</div>`).join('');
+  const side = [
+    r.has_screenshot ? `<button type="button" class="ghost" data-shot="${r.id}">Show screenshot</button>` : '',
+    r.media_path ? `<button type="button" class="ghost" data-video="${esc(r.media_path)}">Play recording</button>` : '',
+    !r.has_screenshot && !r.media_path ? '<div class="gone">Screenshot deleted after fixing</div>' : '',
+  ].join('');
+  return `<article class="bug">
+    <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
+    <div class="note">${esc(r.note) || '<i>(screenshot only)</i>'}</div>
+    ${thread ? `<div class="thread">${thread}</div>` : ''}
+    ${details ? `<div class="details">${esc(details)}</div>` : ''}
+    <div class="side">${side}</div>
+  </article>`;
+}
+async function showShot(btn) {
+  btn.textContent = 'Loading…';
+  let b64 = DEMO ? null : (await sb.rpc('admin_bug_screenshot', { p_id: Number(btn.dataset.shot) })).data;
+  if (!b64) { btn.textContent = 'No screenshot'; return; }
+  const src = b64.startsWith('data:') ? b64 : `data:image/jpeg;base64,${b64}`;
+  const img = document.createElement('img'); img.src = src; img.className = 'shot'; img.alt = 'Screenshot'; img.style.cursor = 'zoom-in';
+  img.onclick = () => { const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img alt="Screenshot" src="${src}">`; lb.onclick = () => lb.remove(); document.body.append(lb); };
+  btn.replaceWith(img);
+}
+async function playVideo(btn) {
+  btn.textContent = 'Loading…';
+  const { data, error } = await sb.storage.from('bug-media').createSignedUrl(btn.dataset.video, 600);
+  if (error || !data) { btn.textContent = 'Recording deleted'; return; }
+  const v = document.createElement('video'); v.src = data.signedUrl; v.controls = true; v.playsInline = true;
+  btn.replaceWith(v);
+}
+$('q').oninput = render;
+
+async function load() {
+  $('err').textContent = '';
+  if (DEMO) { rows = demoData(); } else {
+    const { data, error } = await sb.rpc('admin_bug_reports', { p_limit: 300 });
+    if (error) { $('err').textContent = error.message; return; }
+    rows = data || [];
+  }
+  $('updated').textContent = `${rows.length} report${rows.length === 1 ? '' : 's'} · updated ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  render();
+}
+
+async function start() {
+  mountNav('bugs', null);
+  if (DEMO) { $('dash').classList.remove('hidden'); email = 'demo@example.com'; return load(); }
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) { $('signin').classList.remove('hidden'); return; }
+  email = s.session.user.email;
+  mountNav('bugs', email);
+  const ok = await adminCodeStep(sb, $('mfa'));
+  $('dash').classList.remove('hidden');
+  if (!ok) { $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
+  await load();
+  setInterval(load, 60000);
+}
+$('form').onsubmit = async (e) => {
+  e.preventDefault(); $('formErr').textContent = '';
+  let captchaToken;
+  try { captchaToken = await window.getCaptchaToken(); } catch (err) { console.warn(err); }
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value, options: { captchaToken } });
+  if (error) { $('formErr').textContent = error.message; return; }
+  $('signin').classList.add('hidden'); start();
+};
+
+function demoData() {
+  const t = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const ctx = { screen: '/plan', app: { version: '1.0.0', build: '8', updateCreatedAt: t(5) }, device: { model: 'iPhone 14 Pro', os: 'ios 27.2.1' } };
+  return [
+    { id: 22, kind: 'bug', status: 'new', note: 'Map zooms all the way out when one place is far away', thread: [], created_at: t(0.2), username: 'tucker', has_screenshot: true, context: ctx },
+    { id: 21, kind: 'bug', status: 'working', note: 'Too little space between Filters and the search box', thread: [], created_at: t(1), username: 'tucker', has_screenshot: true, media_path: 'x/1.mov', context: ctx },
+    { id: 20, kind: 'bug', status: 'question', note: 'Friends list jumps', thread: [{ from: 'claude', text: 'Which list: Friends or Requests?', at: t(0.5) }], created_at: t(3), username: 'tucker', has_screenshot: true, context: ctx },
+    { id: 19, kind: 'bug', status: 'fixed', note: 'Reactions pop up in the middle of the screen', thread: [{ from: 'claude', text: 'They now pop up right above the message.', at: t(2) }], created_at: t(6), username: 'tucker', has_screenshot: false, hidden_at: t(1), context: ctx },
+  ];
+}
+start();
+</script>
+</body>
+</html>
