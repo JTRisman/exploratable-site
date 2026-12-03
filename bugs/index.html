@@ -122,7 +122,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<'
 const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
 const STATUS = { new: 'Waiting for Claude', working: 'Claude is on it', fixed: 'Fixed', question: 'Question for tester', closed: 'Closed' };
 const FILTERS = [['all', 'All'], ['review', 'Open'], ['new', 'Waiting'], ['working', 'On it'], ['question', 'Question'], ['fixed', 'Fixed'], ['hidden', 'Hidden']];
-let rows = [], filter = 'all', email = '';
+let rows = [], filter = 'fixed', email = ''; // opens on Fixed (Tucker 2026-12-03)
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 function matches(r) {
