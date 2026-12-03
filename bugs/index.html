@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../shared/portal.css">
 <!--
   Bug reports (Tucker 2026-12-03): every tester's screenshot reports, newest first — who sent it,
-  where it stands, the note, Claude's replies, the phone/app it came from, the screenshot (loaded on
+  where it stands, the note, Claude's replies, the phone/app it came from, the screenshot (kept a year; loaded on
   tap; deleted once fixed) and any screen recording. Admins only (admin_bug_reports(), 2-step code).
   Layout check on this Mac only: http://localhost:8765/bugs/?demo
 -->
@@ -108,7 +108,7 @@
     <div class="seg" role="group" aria-label="Show" id="seg"></div>
     <div id="err" class="err"></div>
     <div class="list" id="list" style="margin-top:14px"></div>
-    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings stay until the report is hidden (reports fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). Hide and the reply box show on your own reports; a reply sends it back to Claude.</p>
+    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). Hide and the reply box show on your own reports; a reply sends it back to Claude.</p>
   </section>
 </main>
 <script src="../spend/config.js"></script>
@@ -178,7 +178,7 @@ function card(r) {
   const media = [
     r.has_screenshot ? `<div class="shotBox" data-shot="${r.id}">${shots.has(r.id) ? shotImg(shots.get(r.id)) : '<div class="shotWait">Loading screenshot…</div>'}</div>` : '',
     r.media_path ? `<button type="button" class="ghost" data-video="${esc(r.media_path)}">Play recording</button>` : '',
-    !r.has_screenshot && !r.media_path ? `<div class="gone">${r.hidden_at ? 'Screenshot removed when hidden' : 'No screenshot kept for this one'}</div>` : '',
+    !r.has_screenshot && !r.media_path ? `<div class="gone">No screenshot kept for this one</div>` : '',
   ].join('');
   return `<article class="bug${r.hidden_at ? ' isHidden' : ''}">
     <div class="col">
@@ -221,7 +221,7 @@ async function hideCall(id, on) {
     if (error) { toast(`Couldn't ${on ? 'hide' : 'unhide'} #${id}: ${error.message}`, true); return false; }
   }
   const r = rows.find((x) => x.id === id);
-  if (r) { r.hidden_at = on ? new Date().toISOString() : null; if (on) { r.has_screenshot = false; shots.delete(id); } }
+  if (r) r.hidden_at = on ? new Date().toISOString() : null;
   return true;
 }
 async function sendReply(form, t, go) {
