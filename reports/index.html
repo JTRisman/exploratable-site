@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Reports – Exploratable admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/portal.css">
+<!--
+  Reports (Tucker 2026-12-03): everything in Overview's "Needs you" that used to be app-only —
+  reports about people, new places, wrong-info reports, hours suggestions and app errors — with
+  the same buttons as the app's Admin tools. Each "Needs you" tile links to its section here
+  (/reports/#wrong-info etc.). Uses the app's own admin functions (admin_place_reports_list,
+  admin_place_report_decide, admin_new_places_list/_decide, admin_hours_list/_decide,
+  admin_list_reports/admin_resolve_report, admin_recent_errors); they refuse anyone not an admin.
+  Layout check on this Mac only: http://localhost:8765/reports/?demo
+-->
+<style>
+  :root { --bg:#FFF7EF; --card:#fff; --text:#2B1D16; --muted:#8A776B; --line:#F1E6DB;
+          --green:#1E7F4F; --greenSoft:#E3F1E8; --red:#B42318; --redSoft:#FDECEA; --fill:#F1EBE4; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Nunito, system-ui, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:24px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); }
+  h1 { margin:0 0 2px; font-size:28px; font-weight:900; }
+  h2 { font-size:20px; font-weight:900; margin:28px 0 10px; display:flex; align-items:center; gap:8px; scroll-margin-top:80px; }
+  h2 .n { background:var(--fill); color:var(--muted); border-radius:999px; padding:1px 9px; font-size:13px; }
+  h2 .n.on { background:var(--redSoft); color:var(--red); }
+  .sub { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border-radius:20px; padding:16px 18px; }
+  .hidden { display:none !important; }
+  form { display:flex; flex-direction:column; gap:10px; max-width:360px; }
+  input[type=email], input[type=password] { font:inherit; font-size:16px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:#fff; }
+  button { font:inherit; cursor:pointer; }
+  .primary { font-weight:800; font-size:16px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:12px 18px; }
+  .err { color:var(--red); font-weight:700; }
+  .jump { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .jump a { text-decoration:none; color:var(--text); font-weight:800; font-size:14px; background:#fff; border:1.5px solid var(--line); border-radius:999px; padding:6px 12px; }
+  .jump a .c { color:var(--muted); margin-left:4px; }
+  .jump a.on .c { color:var(--red); }
+  .list { display:flex; flex-direction:column; gap:10px; }
+  .item { background:var(--card); border-radius:20px; padding:14px 18px; display:flex; flex-direction:column; gap:6px; }
+  .item.flash { outline:2px solid var(--green); }
+  .item .t { font-size:17px; font-weight:900; overflow-wrap:anywhere; }
+  .item .what { font-size:15px; font-weight:700; overflow-wrap:anywhere; }
+  .item .meta { font-size:13px; color:var(--muted); font-weight:700; overflow-wrap:anywhere; }
+  .item .note { font-size:14px; background:var(--fill); border-radius:14px; padding:8px 12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .item .warn { color:var(--red); font-size:13px; font-weight:800; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:4px; }
+  .yes { border:0; background:var(--green); color:#fff; font-weight:900; font-size:14px; border-radius:999px; padding:8px 16px; }
+  .ghost { border:1.5px solid var(--line); background:#fff; color:var(--text); font-weight:800; font-size:14px; border-radius:999px; padding:7px 14px; }
+  .danger { border:1.5px solid var(--redSoft); background:#fff; color:var(--red); font-weight:800; font-size:14px; border-radius:999px; padding:7px 14px; }
+  button:disabled { opacity:.45; cursor:default; }
+  .maplink { color:var(--green); font-weight:800; font-size:13px; text-decoration:none; }
+  .photo { max-width:220px; border-radius:14px; border:1.5px solid var(--line); cursor:zoom-in; }
+  table.hrs { border-collapse:collapse; font-size:13.5px; align-self:flex-start; }
+  table.hrs td, table.hrs th { padding:2px 12px 2px 0; text-align:left; }
+  table.hrs th { color:var(--muted); font-size:12px; font-weight:900; }
+  table.hrs td.diff { color:var(--green); font-weight:900; }
+  .empty { color:var(--muted); font-weight:700; font-size:14px; background:var(--card); border-radius:20px; padding:16px 18px; }
+  .err-row { display:grid; grid-template-columns:130px 1fr; gap:10px; padding:10px 18px; border-top:1px solid var(--line); font-size:13.5px; }
+  .err-row:first-child { border-top:0; }
+  .err-row .m { font-weight:700; overflow-wrap:anywhere; }
+  .err-row .w { color:var(--muted); font-weight:700; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--text); color:#fff; font-weight:800; font-size:14px; border-radius:999px; padding:10px 18px; z-index:60; box-shadow:0 6px 20px rgba(0,0,0,.18); max-width:90vw; }
+  .toast.bad { background:var(--red); }
+  .lightbox { position:fixed; inset:0; background:rgba(43,29,22,.75); display:grid; place-items:center; z-index:50; padding:20px; }
+  .lightbox img { max-height:92vh; max-width:100%; border-radius:16px; }
+</style>
+</head>
+<body>
+<header id="portal-nav"></header>
+<main>
+  <section id="mfa" class="card hidden"></section>
+  <section id="signin" class="card hidden">
+    <h1 style="font-size:24px">Exploratable admin</h1>
+    <p class="sub">Sign in with your Exploratable email and password (admins only). You stay signed in on this browser, on every admin page.</p>
+    <form id="form">
+      <input id="email" type="email" autocomplete="username" placeholder="Email" required>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+      <button class="primary" type="submit">Sign in</button>
+      <div id="formErr" class="err"></div>
+    </form>
+  </section>
+
+  <section id="dash" class="hidden">
+    <h1>Reports</h1>
+    <div class="sub" id="updated">Loading…</div>
+    <div class="jump" id="jump"></div>
+    <div id="err" class="err" style="margin-top:10px"></div>
+
+    <h2 id="people">Reports about people <span class="n" data-n="people"></span></h2>
+    <div class="list" id="list-people"></div>
+
+    <h2 id="new-places">New places to approve <span class="n" data-n="newPlaces"></span></h2>
+    <div class="list" id="list-newPlaces"></div>
+
+    <h2 id="wrong-info">Wrong-info reports <span class="n" data-n="wrong"></span></h2>
+    <div class="list" id="list-wrong"></div>
+
+    <h2 id="hours">Hours suggestions <span class="n" data-n="hours"></span></h2>
+    <div class="list" id="list-hours"></div>
+
+    <h2 id="errors">App errors <span class="n" data-n="errors"></span></h2>
+    <div class="sub" style="margin:-4px 0 10px">The last 100. Nothing to do here unless the same one keeps coming back — tell Claude which.</div>
+    <div class="card" style="padding:0" id="list-errors"></div>
+  </section>
+</main>
+<script src="../spend/config.js"></script>
+<script src="../shared/captcha.js"></script>
+<script type="module">
+import { mountNav, portalClient } from '../shared/portal.js';
+import { adminCodeStep } from '../shared/admin-code.js';
+const sb = portalClient();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
+const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const mapLink = (lat, lng, label = 'Open in Apple Maps') => lat != null && lng != null ? `<a class="maplink" target="_blank" rel="noopener" href="https://maps.apple.com/?ll=${lat},${lng}&q=${encodeURIComponent('Here')}">${label} ↗</a>` : '';
+let data = { people: [], newPlaces: [], wrong: [], hours: [], errors: [] }, email = '';
+
+const SECTIONS = [['people', 'people', 'People'], ['new-places', 'newPlaces', 'New places'], ['wrong-info', 'wrong', 'Wrong info'], ['hours', 'hours', 'Hours'], ['errors', 'errors', 'Errors today']];
+const REASON = { spam: 'Spam', harassment: 'Harassment or bullying', inappropriate_photo: 'Inappropriate photo', inappropriate_name: 'Inappropriate name', impersonation: 'Pretending to be someone', other: 'Something else' };
+
+// Same wording as the app (src/lib/reports.ts reportSummary).
+function reportSummary(kind, d) {
+  const s = (k) => (typeof d[k] === 'string' ? d[k] : '');
+  switch (kind) {
+    case 'closed': return ['Closed for good', s('how') && `“${s('how')}”`, s('when')].filter(Boolean).join(' · ');
+    case 'temp_closed': return `Temporarily closed${s('until') ? ` until ${s('until')}` : ''}`;
+    case 'location': return `Pin in wrong place → ${s('full') || 'new spot on the map'}`;
+    case 'name_address': return s('name') && s('full') ? `Wrong name/address → ${s('name')} · ${s('full')}` : s('name') ? `Wrong name → ${s('name')}` : `Wrong address → ${s('full')}`;
+    case 'not_food': return `Not a restaurant or bar${s('what') ? ` — it’s ${s('what')}` : ''}`;
+    case 'duplicate': return `Listed twice with ${s('otherName') || 'another listing'}`;
+    default: return kind;
+  }
+}
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function t12(hhmm) { if (!hhmm) return ''; let [h, m] = hhmm.split(':').map(Number); if (h === 24) h = 0; const ap = h < 12 ? 'AM' : 'PM'; const hh = h % 12 || 12; return m ? `${hh}:${String(m).padStart(2, '0')} ${ap}` : `${hh} ${ap}`; }
+function dayText(days, d) { const x = (days || []).find((y) => y.d === d); return !x ? '—' : x.closed ? 'Closed' : `${t12(x.open)} – ${t12(x.close)}`; }
+function hoursTable(h, cur) {
+  const nd = (h && h.days) || [], cd = cur && cur.days;
+  return `<table class="hrs"><tr><th></th>${cd ? '<th>NOW</th>' : ''}<th>${cd ? 'SUGGESTED' : 'HOURS'}</th></tr>${DAYS.map((n, d) => {
+    const a = cd ? dayText(cd, d) : null, b = dayText(nd, d);
+    return `<tr><td>${n}</td>${cd ? `<td>${esc(a)}</td>` : ''}<td class="${cd && a !== b ? 'diff' : ''}">${esc(b)}</td></tr>`;
+  }).join('')}</table>`;
+}
+const photo = (path) => path ? `<img class="photo" data-photo="${esc(path)}" alt="Photo sent with the report">` : '';
+
+function render() {
+  const cards = {
+    people: (r) => `<div class="item" data-key="people-${r.id}">
+      <div class="t">@${esc(r.reported_username || 'deleted')}${r.reported_name ? ` · ${esc(r.reported_name)}` : ''}</div>
+      <div class="what">${esc(REASON[r.reason] || r.reason)}</div>
+      ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+      ${r.many_today ? '<div class="warn">This person has sent a lot of reports today.</div>' : ''}
+      ${photo(r.photo_path)}
+      <div class="meta">From @${esc(r.reporter_username || 'deleted')} · ${when(r.created_at)}</div>
+      <div class="row">
+        <button class="ghost" data-act="people" data-id="${r.id}" data-v="dismiss">Dismiss</button>
+        <button class="ghost" data-act="people" data-id="${r.id}" data-v="remove_photo">Remove photo</button>
+        <button class="ghost" data-act="people" data-id="${r.id}" data-v="reset_name">Reset name</button>
+        <button class="danger" data-act="people" data-id="${r.id}" data-v="suspend">Suspend account</button>
+      </div></div>`,
+    newPlaces: (r) => `<div class="item" data-key="newPlaces-${r.id}">
+      <div class="t">${esc(r.name)}</div>
+      <div class="what">${esc(r.type || '')}${r.address_full || r.street ? ` · ${esc(r.address_full || [r.street, r.locality].filter(Boolean).join(', '))}` : ''}</div>
+      ${(r.nearby || []).length ? `<div class="warn">Already nearby: ${(r.nearby || []).map((n) => `${esc(n.name)} (${Math.round(n.meters)} m)`).join(', ')}</div>` : ''}
+      ${photo(r.photo_path)}
+      <div class="meta">Added by @${esc(r.username || 'deleted')} · ${r.source === 'pin' ? 'dropped a pin' : 'from Apple Maps'} · ${when(r.created_at)} · ${mapLink(r.latitude, r.longitude)}</div>
+      <div class="row">
+        <button class="yes" data-act="newPlaces" data-id="${r.id}" data-v="1">Approve</button>
+        <button class="ghost" data-act="newPlaces" data-id="${r.id}" data-v="0">Reject</button>
+      </div></div>`,
+    wrong: (r) => `<div class="item" data-key="wrong-${r.id}">
+      <div class="t">${esc(r.place_name || 'Unknown place')}</div>
+      <div class="what">${esc(reportSummary(r.kind, r.details || {}))}</div>
+      ${r.place_address ? `<div class="meta">${esc(r.place_address)} · ${mapLink(r.latitude, r.longitude)}</div>` : ''}
+      ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+      ${r.same_reports > 1 ? `<div class="warn">${r.same_reports} people reported this.</div>` : ''}
+      ${photo(r.photo_path)}
+      ${r.photo_lat != null ? `<div class="meta">${mapLink(r.photo_lat, r.photo_lng, 'Where the photo was taken')}</div>` : ''}
+      <div class="meta">From @${esc(r.username || 'deleted')} · ${when(r.created_at)}</div>
+      <div class="row">
+        <button class="yes" data-act="wrong" data-id="${r.id}" data-v="1">Apply the fix</button>
+        <button class="ghost" data-act="wrong" data-id="${r.id}" data-v="0">Dismiss</button>
+      </div></div>`,
+    hours: (r) => `<div class="item" data-key="hours-${r.id}">
+      <div class="t">${esc(r.place_name || 'Unknown place')}</div>
+      <div class="what">${r.kind === 'change' ? 'Change to the hours' : 'First hours for this place'}${r.status === 'live' ? ' · already showing (not confirmed)' : ''}</div>
+      <div class="${needsYou(r) ? 'warn' : 'meta'}">${needsYou(r) ? 'Waits for you (the hours changed often this week)' : 'Waiting for one more person to agree. You can decide now if you like.'}</div>
+      ${r.place_address ? `<div class="meta">${esc(r.place_address)}</div>` : ''}
+      ${hoursTable(r.hours, r.kind === 'change' ? r.current_hours : null)}
+      ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+      ${photo(r.photo_path)}
+      <div class="meta">From @${esc(r.username || 'deleted')} · ${when(r.created_at)} · ${r.looks_right} said looks right · ${r.not_right} said not right</div>
+      <div class="row">
+        <button class="yes" data-act="hours" data-id="${r.id}" data-v="1">Approve</button>
+        <button class="ghost" data-act="hours" data-id="${r.id}" data-v="0">Reject</button>
+      </div></div>`,
+  };
+  for (const [anchor, k, label] of SECTIONS) {
+    const n = count(k);
+    const badge = document.querySelector(`[data-n="${k}"]`);
+    badge.textContent = n; badge.classList.toggle('on', n > 0);
+    if (k === 'errors') continue;
+    $(`list-${k}`).innerHTML = data[k].length ? data[k].map(cards[k]).join('') : '<div class="empty">✓ All clear</div>';
+  }
+  $('jump').innerHTML = SECTIONS.map(([anchor, k, label]) => { const n = count(k); return `<a href="#${anchor}" class="${n ? 'on' : ''}">${label}<span class="c">${n}</span></a>`; }).join('');
+  $('list-errors').innerHTML = data.errors.length ? data.errors.map((e) => `<div class="err-row"><div class="w">${when(e.created_at)}</div><div><div class="m">${esc(e.message)}</div><div class="w">${[e.screen && `Screen ${esc(e.screen)}`, e.app_version && `v${esc(e.app_version)}`, e.username && `@${esc(e.username)}`].filter(Boolean).join(' · ')}</div></div></div>`).join('') : '<div class="empty">✓ No errors</div>';
+  document.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => act(b));
+  document.querySelectorAll('img[data-photo]').forEach(loadPhoto);
+  mountNav('reports', email);
+}
+// Hours: only pending ones flagged needs_admin wait on you (same as the Overview tile); the rest
+// wait for one more person to agree, and you can still decide them early.
+const needsYou = (x) => x.status === 'pending' && x.needs_admin;
+const count = (k) => k === 'errors' ? errorsToday() : k === 'hours' ? data.hours.filter(needsYou).length : data[k].length;
+const errorsToday = () => data.errors.filter((e) => Date.now() - new Date(e.created_at) < 864e5).length;
+
+async function loadPhoto(img) {
+  if (DEMO) { img.remove(); return; }
+  const { data: d } = await sb.storage.from('place-photos').createSignedUrl(img.dataset.photo, 600);
+  if (!d) { img.replaceWith(Object.assign(document.createElement('div'), { className: 'meta', textContent: 'Photo deleted' })); return; }
+  img.src = d.signedUrl;
+  img.onclick = () => { const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img alt="Photo" src="${img.src}">`; lb.onclick = () => lb.remove(); document.body.append(lb); };
+}
+
+let toastTimer;
+function toast(text, bad) {
+  document.querySelector('.toast')?.remove(); clearTimeout(toastTimer);
+  const t = Object.assign(document.createElement('div'), { className: 'toast' + (bad ? ' bad' : ''), textContent: text });
+  t.setAttribute('role', 'status'); document.body.append(t);
+  toastTimer = setTimeout(() => t.remove(), bad ? 9000 : 5000);
+}
+
+const DONE = { people: { dismiss: 'Dismissed', remove_photo: 'Photo removed', reset_name: 'Name reset', suspend: 'Account suspended' } };
+async function act(btn) {
+  const k = btn.dataset.act, id = Number(btn.dataset.id), v = btn.dataset.v;
+  if (k === 'people' && v === 'suspend' && !confirm('Suspend this account? They won’t be able to sign in.')) return;
+  btn.closest('.item').querySelectorAll('button').forEach((b) => b.disabled = true);
+  let error = null;
+  if (!DEMO) {
+    await sb.auth.getSession(); // refreshes the sign-in if the page sat open a long time
+    if (k === 'people' && v === 'suspend') {
+      const { data: d, error: e } = await sb.functions.invoke('admin-moderate', { body: { action: 'suspend', reportId: id } });
+      error = e || (d && d.error ? { message: d.error } : null);
+    } else if (k === 'people') ({ error } = await sb.rpc('admin_resolve_report', { p_id: id, p_action: v }));
+    else if (k === 'newPlaces') ({ error } = await sb.rpc('admin_new_place_decide', { p_id: id, p_approve: v === '1' }));
+    else if (k === 'wrong') ({ error } = await sb.rpc('admin_place_report_decide', { p_id: id, p_apply: v === '1' }));
+    else if (k === 'hours') ({ error } = await sb.rpc('admin_hours_decide', { p_id: id, p_approve: v === '1' }));
+  }
+  if (error) { toast(`Didn’t work: ${error.message}`, true); render(); return; }
+  data[k] = data[k].filter((r) => r.id !== id);
+  toast(k === 'people' ? DONE.people[v] : k === 'wrong' ? (v === '1' ? 'Fix applied' : 'Dismissed') : v === '1' ? 'Approved' : 'Rejected');
+  render();
+}
+
+async function load() {
+  $('err').textContent = '';
+  if (DEMO) data = demoData();
+  else {
+    const [p, n, w, h, e] = await Promise.all([
+      sb.rpc('admin_list_reports', { p_status: 'open' }), sb.rpc('admin_new_places_list'), sb.rpc('admin_place_reports_list'),
+      sb.rpc('admin_hours_list'), sb.rpc('admin_recent_errors', { p_limit: 100 }),
+    ]);
+    const bad = [p, n, w, h, e].find((x) => x.error);
+    if (bad) $('err').textContent = bad.error.message;
+    data = { people: p.data || [], newPlaces: n.data || [], wrong: w.data || [], hours: (h.data || []).sort((a, b) => needsYou(b) - needsYou(a)), errors: e.data || [] };
+  }
+  $('updated').textContent = `Same buttons as Admin tools in the app · updated ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  render();
+  // Opened from an Overview tile: jump to that section once it has its cards.
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+}
+
+async function start() {
+  mountNav('reports', null);
+  if (DEMO) { $('dash').classList.remove('hidden'); email = 'demo@example.com'; return load(); }
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) { $('signin').classList.remove('hidden'); return; }
+  email = s.session.user.email;
+  mountNav('reports', email);
+  const ok = await adminCodeStep(sb, $('mfa'));
+  $('dash').classList.remove('hidden');
+  if (!ok) { $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
+  await load();
+}
+$('form').onsubmit = async (e) => {
+  e.preventDefault(); $('formErr').textContent = '';
+  let captchaToken;
+  try { captchaToken = await window.getCaptchaToken(); } catch (err) { console.warn(err); }
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value, options: { captchaToken } });
+  if (error) { $('formErr').textContent = error.message; return; }
+  $('signin').classList.add('hidden'); start();
+};
+
+function demoData() {
+  const t = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const wk = (o, c) => ({ days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, closed: d === 0, open: o, close: c })) });
+  return {
+    people: [],
+    newPlaces: [{ id: 5, name: 'Corner Taco Window', type: 'restaurant', address_full: '12 Main St, Brooklyn', latitude: 40.68, longitude: -73.97, source: 'pin', nearby: [{ name: 'Taco Spot', meters: 40 }], username: 'tucker', created_at: t(3) }],
+    wrong: [
+      { id: 31, place_name: 'Joe’s Pizza', place_address: '7 Carmine St, New York', latitude: 40.73, longitude: -74.0, kind: 'closed', details: { how: 'Sign on the door', when: 'Last week' }, note: 'Windows papered over', same_reports: 2, username: 'tucker', created_at: t(5) },
+      { id: 30, place_name: 'Blue Bar', place_address: '1 Park Ave', latitude: 40.75, longitude: -73.98, kind: 'name_address', details: { name: 'Blue Bar & Grill' }, username: 'test_amy', same_reports: 1, created_at: t(20) },
+    ],
+    hours: [{ id: 8, place_name: 'Café Luna', place_address: '3 Elm St', kind: 'change', status: 'pending', hours: wk('08:00', '22:00'), current_hours: wk('08:00', '20:00'), note: null, username: 'tucker', created_at: t(2), looks_right: 1, not_right: 0, needs_admin: true }],
+    errors: [{ created_at: t(1), message: 'Couldn’t load friends', screen: '/friends', app_version: '1.0.0', username: 'tucker' }, { created_at: t(30), message: 'Network request failed', screen: '/plan', app_version: '1.0.0', username: 'test_amy' }],
+  };
+}
+start();
+</script>
+</body>
+</html>

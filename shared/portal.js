@@ -5,6 +5,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 export const PAGES = [
   { id: 'overview', href: '/admin/', label: 'Overview' },
+  { id: 'reports', href: '/reports/', label: 'Reports' },
   { id: 'review', href: '/review/', label: 'Place review' },
   { id: 'spend', href: '/spend/', label: 'Google costs' },
   { id: 'bugs', href: '/bugs/', label: 'Bug reports' },
