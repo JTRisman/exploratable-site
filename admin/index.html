@@ -264,7 +264,7 @@ async function start() {
 $('form').onsubmit = async (e) => {
   e.preventDefault(); $('formErr').textContent = '';
   let captchaToken;
-  try { captchaToken = await window.getCaptchaToken(); } catch (err) { $('formErr').textContent = err.message; return; }
+  try { captchaToken = await window.getCaptchaToken(); } catch (err) { console.warn(err); /* let Supabase decide */ }
   const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value, options: { captchaToken } });
   if (error) { $('formErr').textContent = error.message; return; }
   $('signin').classList.add('hidden'); start();
