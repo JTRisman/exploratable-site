@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Overview – Exploratable admin</title>
+<title>Overview – Pind admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/portal.css">
@@ -110,8 +110,8 @@
 <main>
   <section id="mfa" class="card hidden"></section>
   <section id="signin" class="card hidden">
-    <h1 style="font-size:24px">Exploratable admin</h1>
-    <p class="sub">Sign in with your Exploratable email and password (admins only). You stay signed in on this browser, on every admin page.</p>
+    <h1 style="font-size:24px">Pind admin</h1>
+    <p class="sub">Sign in with your Pind email and password (admins only). You stay signed in on this browser, on every admin page.</p>
     <form id="form">
       <input id="email" type="email" autocomplete="username" placeholder="Email" required>
       <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
@@ -493,7 +493,7 @@ async function start() {
   const ok = await adminCodeStep(sb, $('mfa'));
   $('dash').classList.remove('hidden');
   setBarH();
-  if (!ok) { $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
+  if (!ok) { $('err').textContent = 'This account isn’t a Pind admin.'; return; }
   await load();
 }
 $('form').onsubmit = async (e) => {

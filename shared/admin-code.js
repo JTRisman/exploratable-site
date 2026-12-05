@@ -65,7 +65,7 @@ export async function adminCodeStep(sb, host) {
     host.querySelector('#mfaStart').onclick = async () => {
       const { data: list } = await sb.auth.mfa.listFactors();
       for (const f of list?.all || []) if (f.factor_type === 'totp' && f.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: f.id });
-      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Exploratable admin ${new Date().toISOString().slice(0, 10)}`, issuer: 'Exploratable' });
+      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Pind admin ${new Date().toISOString().slice(0, 10)}`, issuer: 'Pind' });
       if (error) { host.querySelector('#mfaErr').textContent = error.message; return; }
       form('Protect admin pages',
         '1. Scan this with your iPhone camera and choose to add it to Passwords (or scan it in 1Password).<br>2. Type the 6-digit code it shows.',

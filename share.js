@@ -74,8 +74,8 @@ function calendarLinks(d, place) {
   const title = `${d.name} · ${place?.name ?? ''}`;
   const loc = [place?.name, area(place)].filter(Boolean).join(', ');
   const ics = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Exploratable//EN', 'BEGIN:VEVENT',
-    `UID:${d.code}@exploratable.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pind//EN', 'BEGIN:VEVENT',
+    `UID:${d.code}@trypind.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
     allDay ? `DTSTART;VALUE=DATE:${stamp(start)}` : `DTSTART:${stamp(start)}`,
     allDay ? `DTEND;VALUE=DATE:${stamp(end)}` : `DTEND:${stamp(end)}`,
     `SUMMARY:${title.replace(/[,;]/g, ' ')}`, `LOCATION:${loc.replace(/[,;]/g, ' ')}`,
@@ -92,16 +92,16 @@ function codeBox(code, line) {
 }
 
 function getApp(d) {
-  return esc(d.download_url || 'https://exploratable.com');
+  return esc(d.download_url || 'https://trypind.com');
 }
 
 const footer = `<p class="small">For iPhone · US restaurants and bars</p>`;
 
 function notFound(msg) {
-  document.title = 'Exploratable';
+  document.title = 'Pind';
   app.innerHTML = `<div class="share"><h1>${esc(msg || 'This link doesn’t work anymore')}</h1>
     <p class="lede">It may have ended or been turned off. Ask the person who sent it for a new one.</p>
-    <p><a class="button" href="/">About Exploratable</a></p></div>`;
+    <p><a class="button" href="/">About Pind</a></p></div>`;
 }
 
 function renderPlan(d) {
@@ -111,7 +111,7 @@ function renderPlan(d) {
   // Before the group picks, a forwarded link shows no names, places or date (Tucker 2026-12-02).
   if (d.blurred) {
     const host = d.host?.first_name ?? 'A friend';
-    document.title = `${d.name} · Exploratable`;
+    document.title = `${d.name} · Pind`;
     const blurRows = Array.from({ length: Math.min(d.place_count || 2, 4) }, () =>
       `<div class="card blurred"><div class="row"><div class="tile"></div><div style="flex:1"><div class="pname">Place name hidden</div><div class="sub">Category · Neighborhood</div></div></div></div>`).join('');
     app.innerHTML = `<div class="share"><p class="who">${esc(host)} invited you to</p><h1>${esc(d.name)}</h1>
@@ -122,7 +122,7 @@ function renderPlan(d) {
       <a class="get" href="${getApp(d)}">Get the app</a>${codeBox(d.code, 'When you sign up, type this code to join the plan')}</div>${footer}</div>`;
     return;
   }
-  document.title = `${d.name} · Exploratable`;
+  document.title = `${d.name} · Pind`;
   const host = d.host?.first_name ?? 'A friend';
   const names = d.members.map((m) => m.first_name);
   const people = [...names, 'you'];
@@ -137,7 +137,7 @@ function renderPlan(d) {
       ${d.picked.message ? `<p class="note">${esc(d.picked.message)}</p>` : ''}
       <div class="btns">${calendarLinks(d, p)}<a class="ghost" href="${mapsUrl(p)}" target="_blank" rel="noopener">Open in Maps</a></div>
       <div class="people">${esc(peopleLine)}</div></div>
-      <div class="card cta"><h2>Plan the next one in Exploratable</h2><p>Vote on places, save spots you want to try and see what ${esc(host)} rates.</p>
+      <div class="card cta"><h2>Plan the next one in Pind</h2><p>Vote on places, save spots you want to try and see what ${esc(host)} rates.</p>
       <a class="get" href="${getApp(d)}">Get the app</a>${codeBox(d.code, `Type this code when you sign up to be friends with ${host}`)}</div>`;
   } else if (d.places.length === 1) {
     const p = d.places[0].place;
@@ -153,7 +153,7 @@ function renderPlan(d) {
   } else {
     body = `<div class="people">${esc(peopleLine)} · ${voted} voted</div>` +
       d.places.map(({ place: p }) => `<div class="card"><div class="row">${tile(p)}<div style="flex:1"><div class="pname">${esc(p?.name ?? 'A place')}</div><div class="sub">${esc(placeLine(p))}</div></div><a class="maps" href="${mapsUrl(p)}" target="_blank" rel="noopener">Maps</a></div></div>`).join('') +
-      `<div class="card cta"><h2>Vote in the Exploratable app</h2><p>Tap I’m in or Not here on each place to see where the group wants to go.</p>
+      `<div class="card cta"><h2>Vote in the Pind app</h2><p>Tap I’m in or Not here on each place to see where the group wants to go.</p>
       <a class="get" href="${getApp(d)}">Get the app to vote</a>${codeBox(d.code, 'When you sign up, type this code to join the plan')}</div>`;
   }
   app.innerHTML = `<div class="share"><p class="who">${esc(host)} invited you to</p><h1>${esc(d.name)}</h1>
@@ -179,7 +179,7 @@ const FAKE = [
 function renderList(d) {
   if (!d.found) return notFound();
   const owner = d.owner?.first_name ?? 'A friend';
-  document.title = `${d.name} · Exploratable`;
+  document.title = `${d.name} · Pind`;
   const head = `<div class="row" style="margin-top:4px"><span class="tile" style="border-radius:50%">${esc(owner[0])}</span><div><h1 style="font-size:26px;margin:0">${esc(d.name)}</h1>
     <div class="sub">${esc(nameOf(d.owner))} · ${d.count} ${d.count === 1 ? 'place' : 'places'}</div></div></div>`;
   const code = codeBox(d.owner?.invite_code, `Type this code when you sign up to be friends with ${owner}`);
@@ -193,7 +193,7 @@ function renderList(d) {
     return;
   }
   app.innerHTML = `<div class="share">${head}${d.places.map((x) => placeCard(x)).join('')}
-    <div class="card cta"><h2>Save these in Exploratable</h2><p>Keep your own list of places you love and want to try, and see ${esc(owner)}’s ratings.</p>
+    <div class="card cta"><h2>Save these in Pind</h2><p>Keep your own list of places you love and want to try, and see ${esc(owner)}’s ratings.</p>
     <a class="get" href="${getApp(d)}">Get the app to save these</a>${code}</div>${footer}</div>`;
 }
 
@@ -201,7 +201,7 @@ function renderPlace(d) {
   if (!d.found) return notFound();
   const p = d.place;
   const who = d.sender?.first_name ?? 'A friend';
-  document.title = `${who} recommends ${p?.name ?? 'a place'} · Exploratable`;
+  document.title = `${who} recommends ${p?.name ?? 'a place'} · Pind`;
   app.innerHTML = `<div class="share"><h1>${esc(p?.name ?? 'A place')}</h1><p class="who">${esc(placeLine(p))}</p>
     <div class="card"><div class="row"><span class="tile" style="border-radius:50%">${esc(who[0])}</span><div><div class="pname" style="font-size:16px">${esc(nameOf(d.sender))}</div>${stars(d.rating)}</div></div>
     ${d.note ? `<p class="note">“${esc(d.note)}”</p>` : ''}
@@ -221,9 +221,9 @@ function renderInvite(d) {
     return;
   }
   const who = d.person?.first_name ?? 'A friend';
-  document.title = `${who} invited you to Exploratable`;
+  document.title = `${who} invited you to Pind`;
   app.innerHTML = `<div class="share cta" style="text-align:left"><span class="tile" style="border-radius:50%;width:64px;height:64px;font-size:28px">${esc(who[0])}</span>
-    <h1>${esc(who)} invited you<br>to Exploratable</h1>
+    <h1>${esc(who)} invited you<br>to Pind</h1>
     <p class="lede">Join and you’ll be friends right away: see ${esc(who)}’s favorite places and what they want to try.</p>
     <div class="check">✓ Save places you love and want to try</div><div class="check">✓ See your friends’ ratings and picks</div><div class="check">✓ Pick where to eat together</div>
     <div class="card"><a class="get" href="${getApp(d)}">Get the app</a>${codeBox(d.person?.invite_code, 'Your invite code')}</div>${footer}</div>`;
@@ -241,8 +241,8 @@ app.addEventListener('click', (e) => {
 (async () => {
   const r = route();
   if (!r) {
-    document.title = 'Page not found · Exploratable';
-    app.innerHTML = `<h1>Page not found</h1><p class="lede">That page doesn’t exist.</p><p><a class="button" href="/">Go to Exploratable</a></p>`;
+    document.title = 'Page not found · Pind';
+    app.innerHTML = `<h1>Page not found</h1><p class="lede">That page doesn’t exist.</p><p><a class="button" href="/">Go to Pind</a></p>`;
     return;
   }
   app.innerHTML = '<p class="lede">Loading…</p>';

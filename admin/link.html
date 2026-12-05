@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Exploratable · Admin</title>
+<title>Pind · Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
 <!--
   One-tap admin links from the report emails (plan step 5, 2026-11-29). Single-use, 14 days.
-  Since 2026-11-29 you must be signed in as an Exploratable admin (stays signed in in this
+  Since 2026-11-29 you must be signed in as a Pind admin (stays signed in in this
   browser) so the decision records who made it. The page asks for one more tap before acting,
   so email scanners that open links can't approve anything by accident.
   Talks to Supabase with the public publishable key (../spend/config.js, written at publish).
@@ -66,7 +66,7 @@ async function start() {
   const sub = area === 'newplace'
     ? `${esc(data.place_address || '')}${data.place_address ? ' · ' : ''}added by @${esc(data.username || '?')}. ${esc(what)}`
     : `Sent by @${esc(data.username || '?')}. ${esc(what)}`;
-  m.innerHTML = `<div class="k">Exploratable · Admin</div>
+  m.innerHTML = `<div class="k">Pind · Admin</div>
     <h1>${heading}</h1>
     <p>${sub}</p>
     <button class="${cls}" id="b">${esc(label)}</button>
@@ -74,7 +74,7 @@ async function start() {
   document.getElementById('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
   document.getElementById('b').onclick = async () => {
     const { data: r, error: e } = await sb.rpc('admin_link_use', { p_token: token });
-    if (r === 'not_admin') { m.innerHTML = '<h1>Admins only</h1><p>This account isn’t an Exploratable admin. Sign out and sign in with your admin account.</p>'; return; }
+    if (r === 'not_admin') { m.innerHTML = '<h1>Admins only</h1><p>This account isn’t a Pind admin. Sign out and sign in with your admin account.</p>'; return; }
     if (e || r === 'invalid') { m.innerHTML = '<h1>Couldn’t do that</h1><p>The link was already used or expired.</p>'; return; }
     m.innerHTML = `<div class="done">✓</div><h1 style="text-align:center">Done</h1>
       <p style="text-align:center">${r === 'hours_approve'
@@ -89,7 +89,7 @@ async function start() {
   };
 }
 function signIn(data) {
-  m.innerHTML = `<div class="k">Exploratable · Admin</div>
+  m.innerHTML = `<div class="k">Pind · Admin</div>
     <h1>Sign in to continue</h1>
     <p>${esc(data.place_name || 'This item')} · admins only. You stay signed in in this browser.</p>
     <form id="f">

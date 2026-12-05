@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Place data review – Exploratable admin</title>
+<title>Place data review – Pind admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <!-- Small two-pin maps for "Map spot" items: Leaflet + OpenStreetMap tiles (free, no key). -->
@@ -13,7 +13,7 @@
 <!--
   Admin-only review page (2026-11-30): places where the public data (Overture / Foursquare) now
   disagrees with a fix we made. Keep ours / Take theirs, one at a time or several at once.
-  The page is public, but shows nothing until an Exploratable ADMIN signs in: the database
+  The page is public, but shows nothing until a Pind ADMIN signs in: the database
   functions admin_review_list() / admin_resolve_overrides() refuse everyone else.
   Uses ../spend/config.js (Supabase URL + publishable key, written by scripts/publish-site.sh).
   Undo: the 5 most recent Keep/Take clicks, one at a time (admin_review_undo).
@@ -90,7 +90,7 @@
   <section id="mfa" class="card hidden"></section>
   <section id="signin" class="card hidden">
     <h2 style="margin-top:0">Sign in</h2>
-    <p class="sub">Use your Exploratable email and password (admins only). You stay signed in on this browser.</p>
+    <p class="sub">Use your Pind email and password (admins only). You stay signed in on this browser.</p>
     <form id="form">
       <input id="email" type="email" autocomplete="username" placeholder="Email" required>
       <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
@@ -402,7 +402,7 @@ async function start() {
   $('list').classList.add('hidden');
   const ok = await adminCodeStep(sb, $('mfa'));
   $('list').classList.remove('hidden');
-  if (!ok) { $('err').textContent = 'This account isn’t an Exploratable admin.'; render(); return; }
+  if (!ok) { $('err').textContent = 'This account isn’t a Pind admin.'; render(); return; }
   await loadList();
 }
 $('form').onsubmit = async (e) => {

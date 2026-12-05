@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Google spend – Exploratable admin</title>
+<title>Google spend – Pind admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <!--
   Admin-only dashboard: estimated Google API spend from public.google_api_calls.
-  The page itself is public, but it shows nothing until an Exploratable ADMIN signs in:
+  The page itself is public, but it shows nothing until a Pind ADMIN signs in:
   the database functions google_spend_daily() / google_billed_daily() refuse everyone else.
   config.js (Supabase URL + publishable key — public values) is written by
   scripts/publish-site.sh from .env.local; it is not committed to the app repo.
@@ -74,7 +74,7 @@
   <div class="top">
     <div>
       <h1>Google spend</h1>
-      <div class="sub">Exploratable · admin only · <span id="updated"></span></div>
+      <div class="sub">Pind · admin only · <span id="updated"></span></div>
     </div>
     <div id="who" class="sub"></div>
   </div>
@@ -83,7 +83,7 @@
   <section id="mfa" class="card hidden"></section>
   <section id="signin" class="card hidden">
     <h2 style="margin-top:0">Sign in</h2>
-    <p class="sub">Use your Exploratable account (admins only). You stay signed in in this browser.</p>
+    <p class="sub">Use your Pind account (admins only). You stay signed in in this browser.</p>
     <form id="form">
       <input id="email" type="email" autocomplete="username" placeholder="Email" required>
       <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
@@ -197,7 +197,7 @@ async function start() {
   if (!data.session) return showSignIn();
   mountNav('spend', data.session.user.email);
   // 2-step sign-in: admins type their 6-digit code (2026-12-01).
-  if (!(await adminCodeStep(sb, $('mfa')))) { $('dash').classList.remove('hidden'); $('err').textContent = 'This account isn’t an Exploratable admin.'; return; }
+  if (!(await adminCodeStep(sb, $('mfa')))) { $('dash').classList.remove('hidden'); $('err').textContent = 'This account isn’t a Pind admin.'; return; }
   await load();
 }
 function showSignIn() { $('signin').classList.remove('hidden'); $('dash').classList.add('hidden'); }
@@ -220,7 +220,7 @@ async function load() {
     sb.rpc('google_billed_daily', { since }),
   ]);
   $('dash').classList.remove('hidden');
-  if (spend.error) { $('err').textContent = spend.error.message.includes('Admins') ? 'This account isn’t an Exploratable admin.' : spend.error.message; return; }
+  if (spend.error) { $('err').textContent = spend.error.message.includes('Admins') ? 'This account isn’t a Pind admin.' : spend.error.message; return; }
   rows = (spend.data || []).map((r) => ({ ...r, calls: Number(r.calls), cost: Number(r.est_cost_usd) }));
   billed = (bill.data || []).map((b) => ({ ...b, total: Number(b.cost_usd) + Number(b.credits_usd) }));
   $('updated').textContent = `updated ${new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}`;

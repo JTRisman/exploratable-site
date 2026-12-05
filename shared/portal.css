@@ -1,4 +1,4 @@
-/* Exploratable admin portal: shared top bar for /admin/, /review/, /spend/ (2026-12-01). */
+/* Pind admin portal: shared top bar for /admin/, /review/, /spend/ (2026-12-01). */
 .portal-bar { position:sticky; top:0; z-index:20; background:#2B1D16; color:#fff;
   padding:0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
 .portal-in { max-width:1100px; margin:0 auto; display:flex; align-items:center; gap:18px; min-height:58px; flex-wrap:wrap; }

@@ -1,4 +1,4 @@
-// Exploratable admin portal (2026-12-01): one Supabase client and one top bar for every admin
+// Pind admin portal (2026-12-01): one Supabase client and one top bar for every admin
 // page (Overview, Place review, Google costs, Bug reports). Same website, so signing in on one page signs you
 // in on all of them (the browser keeps one session); the 6-digit code covers all pages for 12 h.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -28,7 +28,7 @@ export function mountNav(active, email, badges = {}) {
   if (!host) return;
   host.className = 'portal-bar';
   host.innerHTML = `<div class="portal-in">
-    <a class="portal-brand" href="/admin/"><span class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></span>Exploratable <small>Admin</small></a>
+    <a class="portal-brand" href="/admin/"><span class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></span>Pind <small>Admin</small></a>
     <nav class="portal-nav">${PAGES.map((p) => `<a href="${p.href}"${p.id === active ? ' aria-current="page"' : ''}>${esc(p.label)}${badges[p.id] ? `<span class="n">${badges[p.id]}</span>` : ''}</a>`).join('')}</nav>
     ${email ? `<div class="portal-user"><span>${esc(email)}</span><button type="button" id="portal-out">Sign out</button></div>` : ''}
   </div>`;
