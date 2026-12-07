@@ -108,7 +108,7 @@
     <div class="seg" role="group" aria-label="Show" id="seg"></div>
     <div id="err" class="err"></div>
     <div class="list" id="list" style="margin-top:14px"></div>
-    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). Hide and the reply box show on your own reports; a reply sends it back to Claude.</p>
+    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). You can hide any report; the reply box shows on your own reports, and a reply sends it back to Claude.</p>
   </section>
 </main>
 <script src="../spend/config.js"></script>
@@ -170,7 +170,7 @@ function card(r) {
   } else {
     middle = `<div class="lab">HOW TO TEST</div>${steps.length ? `<ol class="steps">${steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<div class="wait">No test steps for this one (fixed before they were added).</div>'}${r.test_expect ? `<div class="expect"><b>WORKING IF</b>${esc(r.test_expect)}</div>` : ''}${r.status === 'fixed' && !r.hidden_at ? reply('Still broken? Tell Claude what you see') : ''}`;
   }
-  const hideBtn = !r.mine ? '' : r.hidden_at
+  const hideBtn = r.hidden_at
     ? `<button type="button" class="ghost" data-hide="${r.id}" data-on="0">Unhide</button>`
     : r.status === 'fixed'
       ? `<button type="button" class="works" data-hide="${r.id}" data-on="1">✓ Works · Hide</button>`
@@ -195,7 +195,7 @@ function card(r) {
     </div>
   </article>`;
 }
-// Hide / Unhide and replies use the tester's own functions, so they work on your own reports only.
+// Hide / Unhide works on any report for admins (2026-12-06); replies work on your own reports only.
 // A message at the bottom of the screen always says what happened (Tucker 2026-12-03: Hide
 // "didn't do anything" — the card stayed put on All and any error showed at the top, out of view).
 let toastTimer;
