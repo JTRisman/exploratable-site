@@ -108,7 +108,7 @@
     <div class="seg" role="group" aria-label="Show" id="seg"></div>
     <div id="err" class="err"></div>
     <div class="list" id="list" style="margin-top:14px"></div>
-    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). You can hide any report; the reply box shows on your own reports, and a reply sends it back to Claude.</p>
+    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). You can hide or answer any report; a reply sends it back to Claude.</p>
   </section>
 </main>
 <script src="../spend/config.js"></script>
@@ -158,7 +158,7 @@ function card(r) {
   // A question's last message moves to the middle ("Claude asks").
   const lastQ = r.status === 'question' ? [...thread].reverse().find((m) => m.from === 'claude') : null;
   const left = thread.filter((m) => m !== lastQ).map((m) => `<div class="msg ${m.from === 'claude' ? 'claude' : 'you'}"><b>${m.from === 'claude' ? 'Claude' : '@' + esc(r.username || 'tester')}${m.at ? ' · ' + when(m.at) : ''}</b>${esc(m.text)}</div>`).join('');
-  const reply = (ph) => r.mine ? `<form class="reply" data-reply="${r.id}"><textarea id="reply-${r.id}" rows="1" maxlength="2000" placeholder="${ph}" aria-label="Reply to Claude about #${r.id}"></textarea><button class="send" type="submit" disabled>Send to Claude</button></form>` : '';
+  const reply = (ph) => `<form class="reply" data-reply="${r.id}"><textarea id="reply-${r.id}" rows="1" maxlength="2000" placeholder="${ph}" aria-label="Reply to Claude about #${r.id}"></textarea><button class="send" type="submit" disabled>Send to Claude</button></form>`;
   const steps = Array.isArray(r.test_steps) ? r.test_steps : [];
   let middle;
   if (lastQ) {
@@ -195,7 +195,7 @@ function card(r) {
     </div>
   </article>`;
 }
-// Hide / Unhide works on any report for admins (2026-12-06); replies work on your own reports only.
+// Hide / Unhide and replies work on any report for admins (2026-12-06).
 // A message at the bottom of the screen always says what happened (Tucker 2026-12-03: Hide
 // "didn't do anything" — the card stayed put on All and any error showed at the top, out of view).
 let toastTimer;
