@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign-ups – Pind admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/portal.css">
+<!--
+  Sign-up drop-off (Tucker, 2026-12-07): people who made an account in the Period and how far each
+  got, as a funnel, so it's clear where new people stop. Data: admin_signup_dropoff(period)
+  (migration *_admin_signup_dropoff.sql). Admins only: email + password, then the 6-digit code.
+  Look follows docs/design-system.md section AP (the Overview page is the example).
+  Layout check on this Mac only: http://localhost:8765/signups/?demo
+-->
+<style>
+  :root { --bg:#FFF7EF; --card:#fff; --text:#2B1D16; --muted:#8A776B; --line:#F1E6DB;
+          --green:#1E7F4F; --greenSoft:#E3F1E8; --red:#B42318; --redSoft:#FDECEA; --seg:#EFE5DA; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Nunito, system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); }
+  h1 { margin:0 0 2px; font-size:28px; font-weight:900; }
+  h2 { margin:28px 0 10px; font-size:18px; font-weight:900; }
+  .sub { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border-radius:20px; padding:16px 18px; }
+  .hidden { display:none !important; }
+  form { display:flex; flex-direction:column; gap:10px; max-width:360px; }
+  input[type=email], input[type=password] { font:inherit; font-size:16px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:#fff; }
+  button { font:inherit; cursor:pointer; }
+  .primary { font-weight:800; font-size:16px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:12px 18px; }
+  .err { color:var(--red); font-weight:700; }
+  .top { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+  .top.pin { position:sticky; top:var(--barH, 58px); z-index:10; background:var(--bg); margin:0 -16px; padding:12px 16px; box-shadow:0 1px 0 var(--line); }
+  .per { display:flex; align-items:center; gap:8px; font-weight:800; font-size:14px; color:var(--muted); }
+  .per select { font:inherit; font-size:16px; font-weight:800; color:var(--text); background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:9px 12px; min-height:44px; }
+  .per select:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+  .grid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); }
+  .tile { background:var(--card); border-radius:18px; padding:14px 16px; display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .tile .v { font-size:28px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .tile .k { font-weight:800; font-size:14px; }
+  .tile .h { color:var(--muted); font-size:12.5px; font-weight:600; }
+  .tile.drop { background:var(--redSoft); } .tile.drop .v { color:var(--red); font-size:22px; padding-top:4px; }
+  .chg { font-weight:900; font-size:13px; border-radius:999px; padding:2px 8px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .chg.up { background:var(--greenSoft); color:var(--green); } .chg.dn { background:var(--redSoft); color:var(--red); } .chg.eq { background:var(--seg); color:var(--muted); }
+  /* Funnel (AP6 bar rows, funnel style) + "stopped here" lines between the steps (AP9). */
+  .funnel { display:grid; gap:6px; }
+  .grp { font-size:12px; font-weight:900; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:12px 0 2px; }
+  .grp:first-child { margin-top:0; }
+  .step { display:grid; grid-template-columns:minmax(0,210px) minmax(0,1fr) 92px; gap:12px; align-items:center; }
+  .step .lab b { display:block; font-weight:900; font-size:15px; } .step .lab span { font-size:12.5px; color:var(--muted); font-weight:700; }
+  .track { height:34px; border-radius:10px; background:var(--greenSoft); position:relative; }
+  .track i { position:absolute; inset:0 auto 0 0; background:var(--green); border-radius:10px; display:flex; align-items:center; justify-content:flex-end; padding-right:8px; color:#fff; font-weight:900; font-style:normal; font-size:14px; white-space:nowrap; min-width:40px; }
+  .step .pc { font-weight:900; font-variant-numeric:tabular-nums; text-align:right; font-size:14px; }
+  .step .pc small { display:block; color:var(--muted); font-weight:800; font-size:11.5px; }
+  .g { color:var(--green) !important; } .r { color:var(--red) !important; }
+  .stop { display:grid; grid-template-columns:minmax(0,210px) minmax(0,1fr) 92px; gap:12px; font-size:12.5px; font-weight:800; color:var(--muted); }
+  .stop span { grid-column:2; padding-left:10px; border-left:2px dotted #E2CFC0; }
+  .stop.big span { color:var(--red); border-left-color:#F4B8B1; }
+  @media (max-width:600px) { .step { grid-template-columns:1fr 78px; } .step .track { grid-column:1/-1; grid-row:2; } .stop { grid-template-columns:1fr; } .stop span { grid-column:1; } }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; padding:6px 0; }
+  td { padding:8px 0; border-top:1px solid var(--line); vertical-align:middle; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; width:64px; }
+  td .bar { height:6px; border-radius:3px; background:var(--greenSoft); margin-top:4px; overflow:hidden; max-width:220px; }
+  td .bar i { display:block; height:100%; background:var(--green); border-radius:3px; }
+  .muted { color:var(--muted); }
+  .scrollx { overflow-x:auto; }
+  .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
+</style>
+</head>
+<body>
+<header id="portal-nav"></header>
+<main>
+  <section id="mfa" class="card hidden"></section>
+  <section id="signin" class="card hidden">
+    <h1 style="font-size:24px">Pind admin</h1>
+    <p class="sub">Sign in with your Pind email and password (admins only). You stay signed in on this browser, on every admin page.</p>
+    <form id="form">
+      <input id="email" type="email" autocomplete="username" placeholder="Email" required>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+      <button class="primary" type="submit">Sign in</button>
+      <div id="formErr" class="err"></div>
+    </form>
+  </section>
+
+  <section id="dash" class="hidden">
+    <div class="top pin">
+      <div><h1>Sign-ups</h1><div class="sub" id="updated"></div></div>
+      <label class="per"><span>Period</span><select id="per">
+        <option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="365">Last year</option>
+      </select></label>
+    </div>
+    <div id="err" class="err"></div>
+
+    <div class="grid" id="tiles" style="margin-top:16px"></div>
+
+    <h2>Where new people stop</h2>
+    <div class="card"><div class="funnel" id="funnel"></div></div>
+
+    <h2>Newest sign-ups</h2>
+    <div class="card scrollx"><table id="people" style="min-width:520px"></table></div>
+    <p class="foot" id="foot"></p>
+  </section>
+</main>
+<script src="../spend/config.js"></script>
+<script src="../shared/captcha.js"></script>
+<script type="module">
+import { mountNav, portalClient } from '../shared/portal.js';
+import { adminCodeStep } from '../shared/admin-code.js';
+const sb = portalClient();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
+let per = 28, email = '';
+
+// The steps, in order (same order as admin_signup_dropoff). `short` = the "Got to" column.
+const STEPS = [
+  { key: 'signed_up', grp: 'Account', t: 'Signed up', s: 'Made an account (email, Apple or Google)', short: 'Signed up' },
+  { key: 'confirmed', t: 'Confirmed their email', s: 'Tapped the email link (Apple / Google count straight away)', short: 'Confirmed email' },
+  { key: 'username', t: 'Picked a username', s: 'Welcome step 1: profile', short: 'Picked a username' },
+  { key: 'friends', grp: 'Welcome screens', t: 'Friends', s: 'Opened the “Find your friends” step', short: 'Friends step' },
+  { key: 'phone', t: 'Phone number', s: 'Opened the phone number step', short: 'Phone step' },
+  { key: 'start_list', t: 'Start your list', s: 'Opened “Start your list”', short: 'Start your list' },
+  { key: 'how_it_works', t: 'How it works', s: 'Reached the last welcome screen', short: 'How it works' },
+  { key: 'first_place', grp: 'After the welcome · any order, share of everyone who signed up', free: true, t: 'Saved a first place', s: 'Been or To try, any time so far', short: 'Saved a place' },
+  { key: 'first_friend', free: true, t: 'Made a first friend', s: 'A friend request accepted either way', short: 'Made a friend' },
+  { key: 'came_back', free: true, t: 'Came back', s: 'Used the app again on a later day', short: 'Came back' },
+];
+const PREV = { 7: 'the 7 days before', 28: 'the 28 days before', 365: 'the year before' };
+const inPeriod = () => (per === 365 ? 'in the last year' : `in the last ${per} days`);
+const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : null);
+
+function changePts(now, before) {
+  if (now == null || before == null) return '<small>–</small>';
+  const d = now - before;
+  return `<small class="${d > 0 ? 'g' : d < 0 ? 'r' : ''}">${d > 0 ? '▲ ' : d < 0 ? '▼ ' : '= '}${Math.abs(d)} pts</small>`;
+}
+
+function render(f) {
+  mountNav('signups', email);
+  $('updated').textContent = DEMO ? 'DEMO DATA' : `People who made an account ${inPeriod()} · updated ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  const by = Object.fromEntries(f.steps.map((s) => [s.key, s]));
+  const n = (k) => Number(by[k]?.n ?? 0), nb = (k) => Number(by[k]?.n_before ?? 0);
+  const total = n('signed_up'), totalB = nb('signed_up');
+
+  // Biggest drop: the step that loses the most people (from the step above it).
+  let worst = null;
+  STEPS.forEach((st, i) => {
+    if (!i || st.free) return;
+    const lost = n(STEPS[i - 1].key) - n(st.key);
+    if (lost > 0 && (!worst || lost > worst.lost)) worst = { i, lost, of: n(STEPS[i - 1].key) };
+  });
+
+  const share = (k) => {
+    const a = pctOf(n(k), total);
+    return a == null ? '–' : `${a}%`;
+  };
+  const tile = (v, k, h, extra = '') => `<div class="tile${extra}"><span class="v">${v}</span><span class="k">${esc(k)}</span><span class="h">${h}</span></div>`;
+  const chgCount = () => {
+    const c = totalB ? Math.round(((total - totalB) / totalB) * 100) : null;
+    return c == null ? '' : ` <span class="chg ${c > 0 ? 'up' : c < 0 ? 'dn' : 'eq'}">${c > 0 ? '▲' : c < 0 ? '▼' : '='} ${Math.abs(c)}%</span>`;
+  };
+  $('tiles').innerHTML = [
+    tile(fmt(total), 'New accounts', `${esc(inPeriod())}${chgCount()}`),
+    tile(share('how_it_works'), 'Finished the welcome', `${fmt(n('how_it_works'))} of ${fmt(total)} reached the last welcome screen`),
+    tile(share('first_place'), 'Saved a place', `${fmt(n('first_place'))} of ${fmt(total)}`),
+    tile(share('came_back'), 'Came back', `${fmt(n('came_back'))} of ${fmt(total)} used it again on a later day`),
+    worst
+      ? tile(esc(STEPS[worst.i].t), 'Biggest drop', `${fmt(worst.lost)} of ${fmt(worst.of)} (${pctOf(worst.lost, worst.of)}%) stopped before this step`, ' drop')
+      : tile('–', 'Biggest drop', total ? 'Nobody stopped along the way' : 'No sign-ups yet'),
+  ].join('');
+
+  // Funnel rows: bar = share of everyone who signed up; right = % of the step above, change in
+  // points vs the Period before. Between rows: how many stopped there (the biggest in red).
+  let html = '';
+  STEPS.forEach((st, i) => {
+    if (i && !st.free) {
+      const lost = n(STEPS[i - 1].key) - n(st.key);
+      if (lost > 0) html += `<div class="stop${worst && worst.i === i ? ' big' : ''}"><span>${fmt(lost)} stopped here (${pctOf(lost, n(STEPS[i - 1].key))}%)</span></div>`;
+    }
+    if (st.grp) html += `<div class="grp">${esc(st.grp)}</div>`;
+    // Steps 2–7 follow each other: % of the step above. The last three can happen in any order:
+    // % of everyone who signed up.
+    const base = st.free ? 'signed_up' : i ? STEPS[i - 1].key : null;
+    const now = base ? pctOf(n(st.key), n(base)) : null;
+    const before = base ? pctOf(nb(st.key), nb(base)) : null;
+    const width = total ? (n(st.key) / total) * 100 : 0;
+    const right = i
+      ? `${now == null ? '–' : `${now}%`}${before == null || now == null ? `<small>${st.free ? 'of everyone' : 'of the step above'}</small>` : changePts(now, before)}`
+      : `${fmt(total)}<small>${totalB ? `${fmt(totalB)} before` : 'people'}</small>`;
+    html += `<div class="step"><div class="lab"><b>${esc(st.t)}</b><span>${esc(st.s)}</span></div>
+      <div class="track"><i style="width:${Math.max(6, Math.round(width))}%">${fmt(n(st.key))}</i></div>
+      <div class="pc">${right}</div></div>`;
+  });
+  $('funnel').innerHTML = total ? html : `<p class="sub" style="margin:0">Nobody signed up ${esc(inPeriod())} (test accounts and admins aren’t counted).</p>`;
+
+  // Newest sign-ups: who, when, how far they got.
+  const when = (t) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
+  $('people').innerHTML = f.people.length
+    ? `<tr><th>Who</th><th>Joined (New York time)</th><th>Got to</th><th class="n">Steps</th></tr>` + f.people.map((p) => {
+      const last = p.done.lastIndexOf(true), done = p.done.filter(Boolean).length;
+      return `<tr><td>${p.username ? `@${esc(p.username)}` : '<span class="muted">No username yet</span>'}</td>
+        <td>${esc(when(p.joined_at))}</td>
+        <td>${esc(STEPS[Math.max(0, last)].short)}<div class="bar"><i style="width:${Math.round((done / STEPS.length) * 100)}%"></i></div></td>
+        <td class="n">${done} of ${STEPS.length}</td></tr>`;
+    }).join('')
+    : `<tr><td class="sub">Nobody signed up ${esc(inPeriod())}.</td></tr>`;
+
+  const evFrom = new Date(`${f.events_from}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  $('foot').innerHTML = [
+    `Steps from “Signed up” to “How it works” follow each other: each % is of the step above, and the dotted lines show how many stopped. The last three can happen in any order, so each % is of everyone who signed up. Counts people who made an account ${esc(inPeriod())} (New York days), compared with ${esc(PREV[per])}; “pts” = change in percentage points. Admins and test accounts aren’t counted. The newest 50 are listed, by username only (never emails).`,
+    `The welcome-screen steps come from the usage log: they count from ${esc(evFrom)} (when the welcome screens reached phones), and the log keeps 90 days, so for “Last year” older sign-ups show as stopping there.`,
+    'People who joined in the last day or two haven’t had time to come back yet, so the last steps look lower for a short Period.',
+  ].join('<br>');
+}
+
+async function load() {
+  $('err').textContent = '';
+  if (DEMO) return render(demo(per));
+  const { data, error } = await sb.rpc('admin_signup_dropoff', { p_period: per });
+  if (error) { $('err').textContent = error.message; return; }
+  render(data);
+}
+$('per').addEventListener('change', (e) => { per = Number(e.target.value); load(); });
+const setBarH = () => document.documentElement.style.setProperty('--barH', `${document.querySelector('.portal-bar')?.offsetHeight ?? 58}px`);
+new ResizeObserver(setBarH).observe($('portal-nav'));
+
+async function start() {
+  mountNav('signups', null);
+  if (DEMO) { $('dash').classList.remove('hidden'); setBarH(); email = 'demo@example.com'; return load(); }
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) { $('signin').classList.remove('hidden'); return; }
+  email = s.session.user.email;
+  mountNav('signups', email);
+  const ok = await adminCodeStep(sb, $('mfa'));
+  $('dash').classList.remove('hidden');
+  setBarH();
+  if (!ok) { $('err').textContent = 'This account isn’t a Pind admin.'; return; }
+  await load();
+}
+$('form').onsubmit = async (e) => {
+  e.preventDefault(); $('formErr').textContent = '';
+  let captchaToken;
+  try { captchaToken = await window.getCaptchaToken(); } catch (err) { console.warn(err); /* let Supabase decide */ }
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value, options: { captchaToken } });
+  if (error) { $('formErr').textContent = error.message; return; }
+  $('signin').classList.add('hidden'); start();
+};
+
+function demo(p) {
+  const k = p === 7 ? 1 : p === 28 ? 4 : 30;
+  const now = [40, 31, 29, 27, 24, 22, 21, 17, 9, 12].map((v) => Math.round(v * k / 4 * 1.0));
+  const before = [32, 26, 23, 21, 18, 17, 16, 12, 6, 9].map((v) => Math.round(v * k / 4));
+  const names = ['maya.r', null, 'sam_eats', 'jules', null, 'dani', 'theo.k', 'rosie', 'ben_w', 'kat'];
+  const t = Date.now();
+  return {
+    period: p, from: '2026-11-10', to: '2026-12-07', events_from: '2026-12-04',
+    steps: STEPS.map((s, i) => ({ key: s.key, n: now[i], n_before: before[i] })),
+    people: names.map((u, i) => {
+      const reach = u ? [10, 3, 7, 8, 1, 9, 10, 6, 2, 4][i] : [2, 1][i % 2];
+      return { username: u, joined_at: new Date(t - i * 9.5 * 3600e3).toISOString(), done: STEPS.map((_, j) => j < reach) };
+    }),
+  };
+}
+start();
+</script>
+</body>
+</html>
