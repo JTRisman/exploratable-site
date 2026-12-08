@@ -1,12 +1,12 @@
 /* Pind admin portal: shared top bar for /admin/, /review/, /spend/ (2026-12-01). */
 .portal-bar { position:sticky; top:0; z-index:20; background:#2B1D16; color:#fff;
   padding:0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
-.portal-in { max-width:1100px; margin:0 auto; display:flex; align-items:center; gap:18px; min-height:58px; flex-wrap:wrap; }
+.portal-in { max-width:1100px; margin:0 auto; display:flex; align-items:center; gap:16px; min-height:58px; flex-wrap:wrap; padding:8px 0; }
 .portal-brand { display:flex; align-items:center; gap:9px; color:#fff; text-decoration:none; font-weight:800; font-size:16px; }
 .portal-brand .logo { width:30px; height:30px; border-radius:9px; background:#1E7F4F; display:grid; place-items:center; }
 .portal-brand small { font-weight:700; color:#C9B8AB; font-size:13px; }
 .portal-nav { display:flex; gap:4px; flex-wrap:wrap; }
-.portal-nav a { color:#E7DACD; text-decoration:none; font-weight:800; font-size:14px; padding:8px 12px; border-radius:999px; }
+.portal-nav a { color:#E7DACD; text-decoration:none; font-weight:800; font-size:14px; padding:8px 11px; border-radius:999px; }
 .portal-nav a:hover { background:rgba(255,255,255,.08); color:#fff; }
 .portal-nav a[aria-current="page"] { background:#fff; color:#2B1D16; }
 .portal-nav a .n { display:inline-block; min-width:18px; padding:0 5px; margin-left:6px; border-radius:999px; background:#C0392B; color:#fff; font-size:11.5px; text-align:center; }

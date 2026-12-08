@@ -32,7 +32,7 @@ export function mountNav(active, email, badges = {}) {
   host.innerHTML = `<div class="portal-in">
     <a class="portal-brand" href="/admin/"><span class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></span>Pind <small>Admin</small></a>
     <nav class="portal-nav">${PAGES.map((p) => `<a href="${p.href}"${p.id === active ? ' aria-current="page"' : ''}>${esc(p.label)}${badges[p.id] ? `<span class="n">${badges[p.id]}</span>` : ''}</a>`).join('')}</nav>
-    ${email ? `<div class="portal-user"><span>${esc(email)}</span><button type="button" id="portal-out">Sign out</button></div>` : ''}
+    ${email ? `<div class="portal-user"><button type="button" id="portal-out" title="Signed in as ${esc(email)}">Sign out</button></div>` : ''}
   </div>`;
   const out = document.getElementById('portal-out');
   if (out) out.onclick = async () => { await portalClient().auth.signOut(); location.href = '/admin/'; };
