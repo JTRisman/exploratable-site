@@ -124,7 +124,7 @@
     <div class="seg" role="group" aria-label="Show" id="seg"></div>
     <div id="err" class="err"></div>
     <div class="list" id="list" style="margin-top:14px"></div>
-    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Only your own reports go to Claude by themselves; friends’ wait on From friends until you pick. Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). You can hide or answer any report; a reply sends it back to Claude.</p>
+    <p class="foot">Reporters send these from the app (screenshot anywhere → Send feedback). Only your own reports go to Claude by themselves; other reporters’ wait on From reporters until you pick. Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). You can hide or answer any report; a reply sends it back to Claude.</p>
   </section>
 </main>
 <script src="../spend/config.js"></script>
@@ -138,12 +138,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<'
 const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
 const STATUS = { new: 'Waiting for Claude', working: 'Claude is on it', fixed: 'Fixed', question: 'Question for tester', closed: 'Closed' };
 const FILTERS = [['all', 'All'], ['review', 'Open'], ['new', 'Waiting'], ['working', 'On it'], ['question', 'Question'], ['fixed', 'Fixed'], ['hidden', 'Hidden']];
-// From friends (Tucker 2026-12-08): friends' reports wait here until Tucker picks what to do.
+// From reporters (Tucker 2026-12-08; was From friends): reporters' reports wait here until Tucker picks what to do.
 const FFILTERS = [['f-new', 'New'], ['f-claude', 'Sent to Claude'], ['f-idea', 'Ideas'], ['f-closed', 'Closed'], ['hidden', 'Hidden'], ['all', 'All']];
 const CALL = { new: 'New', claude: 'Sent to Claude', idea: 'Saved as idea', known: 'Already known', not_doing: 'Not doing' };
 let rows = [], view = 'mine', filter = 'fixed', email = ''; // opens on Fixed (Tucker 2026-12-03)
 const lastFilter = { mine: 'fixed', friends: 'f-new' };
-// My reports = yours, plus friends' ones you sent to Claude. From friends = every friend's report.
+// My reports = yours, plus friends' ones you sent to Claude. From reporters = every reporter's report.
 const inView = (r, v) => (v === 'mine' ? !r.friend_call || r.friend_call === 'claude' : !!r.friend_call);
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -162,7 +162,7 @@ function render() {
   const q = $('q').value.trim().toLowerCase();
   const mineRows = rows.filter((r) => inView(r, 'mine')), friendRows = rows.filter((r) => inView(r, 'friends'));
   const friendNew = friendRows.filter((r) => r.friend_call === 'new' && !r.hidden_at).length;
-  $('views').innerHTML = `<button type="button" data-v="mine" aria-pressed="${view === 'mine'}">My reports <span class="hint">Claude fixes these</span></button><button type="button" data-v="friends" aria-pressed="${view === 'friends'}">From friends <span class="hint">you decide</span>${friendNew ? `<span class="badge">${friendNew} new</span>` : ''}</button>`;
+  $('views').innerHTML = `<button type="button" data-v="mine" aria-pressed="${view === 'mine'}">My reports <span class="hint">Claude fixes these</span></button><button type="button" data-v="friends" aria-pressed="${view === 'friends'}">From reporters <span class="hint">you decide</span>${friendNew ? `<span class="badge">${friendNew} new</span>` : ''}</button>`;
   $('views').querySelectorAll('button').forEach((b) => b.onclick = () => { lastFilter[view] = filter; view = b.dataset.v; filter = lastFilter[view]; render(); });
   const list = view === 'mine' ? mineRows : friendRows, filters = view === 'mine' ? FILTERS : FFILTERS;
   $('seg').innerHTML = filters.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${l}<span class="c">${list.filter((r) => matches(r, k)).length}</span></button>`).join('');
@@ -304,7 +304,7 @@ function card(r) {
   return `<article class="bug${r.hidden_at ? ' isHidden' : ''}">
     <div class="col">
       <div class="lab">THE BUG</div>
-      <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.friend_call ? '<span class="tagx">From a friend</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
+      <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.friend_call ? '<span class="tagx">From a reporter</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
       <div class="note">${esc(r.note) || '<i>(screenshot only)</i>'}</div>
       ${left}
       ${details ? `<div class="details">${esc(details)}</div>` : ''}
