@@ -16,7 +16,7 @@
 -->
 <style>
   :root { --bg:#FFF7EF; --card:#fff; --text:#2B1D16; --muted:#8A776B; --line:#F1E6DB;
-          --green:#1E7F4F; --greenSoft:#E3F1E8; --red:#B42318; --redSoft:#FDECEA; --amber:#B45309; --amberSoft:#FEF3C7; --fill:#F1EBE4; }
+          --green:#1E7F4F; --greenSoft:#E3F1E8; --red:#B42318; --redSoft:#FDECEA; --amber:#B45309; --amberSoft:#FEF3C7; --fill:#F1EBE4; --blue:#1D4E89; --blueSoft:#E4EEF9; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family:Nunito, system-ui, sans-serif; }
   main { max-width:1100px; margin:0 auto; padding:24px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); }
@@ -82,6 +82,18 @@
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--text); color:#fff; font-weight:800; font-size:14px; border-radius:999px; padding:10px 18px; display:flex; gap:14px; align-items:center; z-index:60; box-shadow:0 6px 20px rgba(0,0,0,.18); }
   .toast.bad { background:var(--red); }
   .toast button { border:0; background:none; color:#fff; font:inherit; text-decoration:underline; cursor:pointer; padding:0; }
+  .views { display:flex; background:#EFE5DA; border-radius:14px; padding:4px; gap:4px; max-width:620px; margin-bottom:10px; }
+  .views button { flex:1; border:0; background:none; font-weight:900; font-size:17px; padding:10px 14px; border-radius:12px; color:var(--muted); display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; }
+  .views button[aria-pressed="true"] { background:#fff; color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+  .views .hint { font-size:13px; font-weight:700; color:var(--muted); }
+  .views .badge { background:var(--blue); color:#fff; border-radius:999px; padding:1px 8px; font-size:12.5px; font-weight:900; }
+  .s-f-new { background:var(--blueSoft); color:var(--blue); } .s-f-claude { background:var(--amberSoft); color:var(--amber); }
+  .s-f-idea { background:var(--greenSoft); color:var(--green); } .s-f-known, .s-f-not_doing { background:var(--fill); color:var(--muted); }
+  .calls { display:flex; gap:8px; flex-wrap:wrap; }
+  .decided { font-size:14px; font-weight:700; line-height:1.4; }
+  .known { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .known select { font:inherit; font-size:14px; padding:7px 10px; border-radius:12px; border:1.5px solid var(--line); background:#fff; max-width:100%; flex:1; min-width:0; }
+  .linkish { border:0; background:none; color:var(--muted); font-weight:800; font-size:13px; text-decoration:underline; padding:0; align-self:flex-start; }
   .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
 </style>
 </head>
@@ -105,10 +117,11 @@
       <div><h1>Bug reports</h1><div class="sub" id="updated"></div></div>
       <input class="search" id="q" type="search" placeholder="Search notes or @name" aria-label="Search bug reports">
     </div>
+    <div class="views" role="group" aria-label="Whose reports" id="views"></div>
     <div class="seg" role="group" aria-label="Show" id="seg"></div>
     <div id="err" class="err"></div>
     <div class="list" id="list" style="margin-top:14px"></div>
-    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). You can hide or answer any report; a reply sends it back to Claude.</p>
+    <p class="foot">Testers send these from the app (screenshot anywhere → Send feedback). Only your own reports go to Claude by themselves; friends’ wait on From friends until you pick. Claude's checker on the Mac picks up “Waiting” ones every 2 minutes. Screenshots and recordings are kept for a year, even after a report is hidden (reports hidden or fixed before Dec 3 lost theirs). “Hidden” = hidden after checking (here or on My bug reports). You can hide or answer any report; a reply sends it back to Claude.</p>
   </section>
 </main>
 <script src="../spend/config.js"></script>
@@ -122,24 +135,37 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<'
 const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
 const STATUS = { new: 'Waiting for Claude', working: 'Claude is on it', fixed: 'Fixed', question: 'Question for tester', closed: 'Closed' };
 const FILTERS = [['all', 'All'], ['review', 'Open'], ['new', 'Waiting'], ['working', 'On it'], ['question', 'Question'], ['fixed', 'Fixed'], ['hidden', 'Hidden']];
-let rows = [], filter = 'fixed', email = ''; // opens on Fixed (Tucker 2026-12-03)
+// From friends (Tucker 2026-12-08): friends' reports wait here until Tucker picks what to do.
+const FFILTERS = [['f-new', 'New'], ['f-claude', 'Sent to Claude'], ['f-idea', 'Ideas'], ['f-closed', 'Closed'], ['hidden', 'Hidden'], ['all', 'All']];
+const CALL = { new: 'New', claude: 'Sent to Claude', idea: 'Saved as idea', known: 'Already known', not_doing: 'Not doing' };
+let rows = [], view = 'mine', filter = 'fixed', email = ''; // opens on Fixed (Tucker 2026-12-03)
+const lastFilter = { mine: 'fixed', friends: 'f-new' };
+// My reports = yours, plus friends' ones you sent to Claude. From friends = every friend's report.
+const inView = (r, v) => (v === 'mine' ? !r.friend_call || r.friend_call === 'claude' : !!r.friend_call);
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-function matches(r) {
-  if (filter === 'all') return true;
-  if (filter === 'hidden') return !!r.hidden_at;
+function matches(r, f = filter) {
+  if (f === 'all') return true;
+  if (f === 'hidden') return !!r.hidden_at;
   if (r.hidden_at) return false;
-  if (filter === 'review') return true;
-  return r.status === filter;
+  if (f === 'review') return true;
+  if (f === 'f-new') return r.friend_call === 'new';
+  if (f === 'f-claude') return r.friend_call === 'claude';
+  if (f === 'f-idea') return r.friend_call === 'idea';
+  if (f === 'f-closed') return r.friend_call === 'known' || r.friend_call === 'not_doing';
+  return r.status === f;
 }
 function render() {
   const q = $('q').value.trim().toLowerCase();
-  const counts = Object.fromEntries(FILTERS.map(([k]) => [k, 0]));
-  for (const r of rows) for (const [k] of FILTERS) { const f = filter; filter = k; if (matches(r)) counts[k]++; filter = f; }
-  $('seg').innerHTML = FILTERS.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${l}<span class="c">${counts[k]}</span></button>`).join('');
+  const mineRows = rows.filter((r) => inView(r, 'mine')), friendRows = rows.filter((r) => inView(r, 'friends'));
+  const friendNew = friendRows.filter((r) => r.friend_call === 'new' && !r.hidden_at).length;
+  $('views').innerHTML = `<button type="button" data-v="mine" aria-pressed="${view === 'mine'}">My reports <span class="hint">Claude fixes these</span></button><button type="button" data-v="friends" aria-pressed="${view === 'friends'}">From friends <span class="hint">you decide</span>${friendNew ? `<span class="badge">${friendNew} new</span>` : ''}</button>`;
+  $('views').querySelectorAll('button').forEach((b) => b.onclick = () => { lastFilter[view] = filter; view = b.dataset.v; filter = lastFilter[view]; render(); });
+  const list = view === 'mine' ? mineRows : friendRows, filters = view === 'mine' ? FILTERS : FFILTERS;
+  $('seg').innerHTML = filters.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${l}<span class="c">${list.filter((r) => matches(r, k)).length}</span></button>`).join('');
   $('seg').querySelectorAll('button').forEach((b) => b.onclick = () => { filter = b.dataset.f; render(); });
-  const shown = rows.filter(matches).filter((r) => !q || (r.note || '').toLowerCase().includes(q) || ('@' + (r.username || '')).includes(q) || (r.thread || []).some((m) => (m.text || '').toLowerCase().includes(q)));
-  $('list').innerHTML = shown.length ? shown.map(card).join('') : '<div class="empty">Nothing here.</div>';
+  const shown = list.filter((r) => matches(r)).filter((r) => !q || (r.note || '').toLowerCase().includes(q) || ('@' + (r.username || '')).includes(q) || (r.thread || []).some((m) => (m.text || '').toLowerCase().includes(q)));
+  $('list').innerHTML = shown.length ? shown.map((r) => (view === 'friends' ? friendCard(r) : card(r))).join('') : '<div class="empty">Nothing here.</div>';
   $('list').querySelectorAll('[data-shot]').forEach((b) => (shots.has(Number(b.dataset.shot)) ? wireShot(b) : seen.observe(b)));
   $('list').querySelectorAll('[data-video]').forEach((b) => b.onclick = () => playVideo(b));
   $('list').querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => setHidden(b));
@@ -148,8 +174,93 @@ function render() {
     t.oninput = () => { go.disabled = !t.value.trim(); };
     f.onsubmit = (e) => { e.preventDefault(); sendReply(f, t, go); };
   });
-  const waiting = rows.filter((r) => r.status === 'new').length;
-  mountNav('bugs', email, waiting ? { bugs: waiting } : {});
+  $('list').querySelectorAll('[data-call]').forEach((b) => b.onclick = () => friendCall(b));
+  $('list').querySelectorAll('[data-pick-known]').forEach((b) => b.onclick = () => {
+    const box = $('known-' + b.dataset.pickKnown); box.classList.toggle('hidden'); box.querySelector('select')?.focus();
+  });
+  const waiting = mineRows.filter((r) => r.status === 'new').length;
+  mountNav('bugs', email, waiting + friendNew ? { bugs: waiting + friendNew } : {});
+}
+const statusPill = (r) => `<span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>`;
+// A friend's report: what they wrote · your call · screenshot with Hide.
+function friendCard(r) {
+  const c = r.context || {}, app = c.app || {}, dev = c.device || {};
+  const details = [c.screen && `Screen ${c.screen}`, app.version && `v${app.version} (${app.build})`, dev.model && `${dev.model}${dev.os ? ' · ' + dev.os : ''}`].filter(Boolean).join(' · ');
+  const idea = r.kind === 'feedback';
+  let middle;
+  if (r.friend_call === 'new') {
+    const mine = rows.filter((x) => inView(x, 'mine') && x.id !== r.id).slice(0, 60);
+    middle = `<div class="lab">YOUR CALL</div>
+      <textarea id="note-${r.id}" rows="2" maxlength="2000" placeholder="Note for Claude (optional)" aria-label="Note for Claude about this report" style="font:inherit;font-size:14px;padding:9px 12px;border-radius:14px;border:1.5px solid var(--line);resize:vertical"></textarea>
+      <div class="calls"><button type="button" class="send" data-call="claude" data-id="${r.id}">Send to Claude</button><button type="button" class="ghost" data-call="idea" data-id="${r.id}">Save as idea</button><button type="button" class="ghost" data-pick-known="${r.id}">Already known…</button><button type="button" class="ghost" data-call="not_doing" data-id="${r.id}">Not doing</button></div>
+      <div class="known hidden" id="known-${r.id}"><select aria-label="Which of your reports is it the same as?">${mine.map((x) => `<option value="${x.id}">#${x.id} · ${esc((x.note || '(screenshot only)').slice(0, 70))}</option>`).join('')}</select><button type="button" class="send" data-call="known" data-id="${r.id}">Same as this</button></div>`;
+  } else {
+    let what = '';
+    if (r.friend_call === 'claude') {
+      what = `<div class="decided">Sent to Claude as #${r.id} on My reports · now ${statusPill(r)}</div>${r.owner_note ? `<div class="msg you"><b>Your note for Claude</b>${esc(r.owner_note)}</div>` : ''}`;
+    } else if (r.friend_call === 'idea') {
+      what = `<div class="decided">Saved on the Ideas tab.</div><div class="calls"><button type="button" class="ghost" data-call="claude" data-id="${r.id}">Send to Claude after all</button></div>`;
+    } else if (r.friend_call === 'known') {
+      const k = rows.find((x) => x.id === r.known_of);
+      what = `<div class="decided">Same as #${esc(r.known_of)} on My reports${k ? ` (${statusPill(k)})` : ''}${k?.note ? `: ${esc(k.note.slice(0, 80))}` : ''}</div>`;
+    } else {
+      what = '<div class="decided">Not doing.</div>';
+    }
+    const undo = r.friend_call !== 'claude' || r.status === 'new' ? `<button type="button" class="linkish" data-call="new" data-id="${r.id}">Undo, back to New</button>` : '';
+    middle = `<div class="lab">WHAT YOU DECIDED${r.decided_at ? ' · ' + when(r.decided_at).toUpperCase() : ''}</div>${what}${undo}`;
+  }
+  const hideBtn = r.hidden_at
+    ? `<button type="button" class="ghost" data-hide="${r.id}" data-on="0">Unhide</button>`
+    : `<button type="button" class="ghost" data-hide="${r.id}" data-on="1">Hide</button>`;
+  return `<article class="bug${r.hidden_at ? ' isHidden' : ''}">
+    <div class="col">
+      <div class="lab">${idea ? 'THE IDEA' : 'THE BUG'}</div>
+      <div class="meta"><span class="pill s-f-${r.friend_call}">${CALL[r.friend_call] || r.friend_call}</span>${idea ? '<span class="tagx">Idea</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
+      <div class="note">${esc(r.note) || '<i>(screenshot only)</i>'}</div>
+      ${details ? `<div class="details">${esc(details)}</div>` : ''}
+    </div>
+    <div class="col">${middle}</div>
+    <div class="col">
+      <div class="shotTop"><span class="lab">SCREENSHOT</span>${hideBtn}</div>
+      ${shotBlock(r)}
+    </div>
+  </article>`;
+}
+const shotBlock = (r) => [
+  r.has_screenshot ? `<div class="shotBox" data-shot="${r.id}">${shots.has(r.id) ? shotImg(shots.get(r.id)) : '<div class="shotWait">Loading screenshot…</div>'}</div>` : '',
+  r.media_path ? `<button type="button" class="ghost" data-video="${esc(r.media_path)}">Play recording</button>` : '',
+  !r.has_screenshot && !r.media_path ? `<div class="gone">No screenshot kept for this one</div>` : '',
+].join('');
+async function friendCall(btn) {
+  const id = Number(btn.dataset.id), call = btn.dataset.call;
+  const note = call === 'claude' ? ($('note-' + id)?.value || '').trim() : null;
+  const knownOf = call === 'known' ? Number($('known-' + id)?.querySelector('select')?.value) || null : null;
+  if (call === 'known' && !knownOf) { toast('Pick which of your reports it’s the same as.', true); return; }
+  const r = rows.find((x) => x.id === id);
+  const before = r && { friend_call: r.friend_call, status: r.status, owner_note: r.owner_note, known_of: r.known_of, decided_at: r.decided_at };
+  btn.disabled = true;
+  if (!DEMO) {
+    await sb.auth.getSession();
+    const { error } = await sb.rpc('admin_friend_bug_call', { p_id: id, p_call: call, p_note: note || undefined, p_known_of: knownOf || undefined });
+    if (error) { btn.disabled = false; toast(`Couldn't save: ${error.message}`, true); return; }
+  }
+  if (r) {
+    r.friend_call = call; r.status = call === 'claude' ? 'new' : 'closed';
+    if (call === 'claude') r.owner_note = note || null;
+    r.known_of = call === 'known' ? knownOf : null; r.decided_at = call === 'new' ? null : new Date().toISOString();
+  }
+  const said = { claude: 'sent to Claude (now on My reports)', idea: 'saved as an idea', known: `marked same as #${knownOf}`, not_doing: 'marked Not doing', new: 'back to New' }[call];
+  toast(`#${id} ${said}`, false, call === 'new' || (call === 'claude' && before?.friend_call === 'claude') ? null : () => undoCall(id, before));
+  render();
+}
+async function undoCall(id, before) {
+  if (!DEMO) {
+    const { error } = await sb.rpc('admin_friend_bug_call', { p_id: id, p_call: before.friend_call, p_note: before.owner_note || undefined, p_known_of: before.known_of || undefined });
+    if (error) { toast(`Couldn't undo: ${error.message}`, true); return; }
+  }
+  const r = rows.find((x) => x.id === id);
+  if (r) Object.assign(r, before);
+  render();
 }
 function card(r) {
   const c = r.context || {}, app = c.app || {}, dev = c.device || {};
@@ -157,7 +268,9 @@ function card(r) {
   const thread = r.thread || [];
   // A question's last message moves to the middle ("Claude asks").
   const lastQ = r.status === 'question' ? [...thread].reverse().find((m) => m.from === 'claude') : null;
-  const left = thread.filter((m) => m !== lastQ).map((m) => `<div class="msg ${m.from === 'claude' ? 'claude' : 'you'}"><b>${m.from === 'claude' ? 'Claude' : '@' + esc(r.username || 'tester')}${m.at ? ' · ' + when(m.at) : ''}</b>${esc(m.text)}</div>`).join('');
+  const who = (m) => (m.from === 'claude' ? 'Claude' : r.friend_call ? 'You' : '@' + esc(r.username || 'tester'));
+  const left = (r.owner_note ? `<div class="msg you"><b>Your note for Claude</b>${esc(r.owner_note)}</div>` : '')
+    + thread.filter((m) => m !== lastQ).map((m) => `<div class="msg ${m.from === 'claude' ? 'claude' : 'you'}"><b>${who(m)}${m.at ? ' · ' + when(m.at) : ''}</b>${esc(m.text)}</div>`).join('');
   const reply = (ph) => `<form class="reply" data-reply="${r.id}"><textarea id="reply-${r.id}" rows="1" maxlength="2000" placeholder="${ph}" aria-label="Reply to Claude about #${r.id}"></textarea><button class="send" type="submit" disabled>Send to Claude</button></form>`;
   const steps = Array.isArray(r.test_steps) ? r.test_steps : [];
   let middle;
@@ -175,15 +288,11 @@ function card(r) {
     : r.status === 'fixed'
       ? `<button type="button" class="works" data-hide="${r.id}" data-on="1">✓ Works · Hide</button>`
       : `<button type="button" class="ghost" data-hide="${r.id}" data-on="1">Hide</button>`;
-  const media = [
-    r.has_screenshot ? `<div class="shotBox" data-shot="${r.id}">${shots.has(r.id) ? shotImg(shots.get(r.id)) : '<div class="shotWait">Loading screenshot…</div>'}</div>` : '',
-    r.media_path ? `<button type="button" class="ghost" data-video="${esc(r.media_path)}">Play recording</button>` : '',
-    !r.has_screenshot && !r.media_path ? `<div class="gone">No screenshot kept for this one</div>` : '',
-  ].join('');
+  const media = shotBlock(r);
   return `<article class="bug${r.hidden_at ? ' isHidden' : ''}">
     <div class="col">
       <div class="lab">THE BUG</div>
-      <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
+      <div class="meta"><span class="id">#${r.id}</span><span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>${r.kind === 'feedback' ? '<span class="tagx">Feedback</span>' : ''}${r.friend_call ? '<span class="tagx">From a friend</span>' : ''}${r.hidden_at ? '<span class="tagx">Hidden</span>' : ''}<span>@${esc(r.username || 'deleted')} · ${when(r.created_at)}</span></div>
       <div class="note">${esc(r.note) || '<i>(screenshot only)</i>'}</div>
       ${left}
       ${details ? `<div class="details">${esc(details)}</div>` : ''}
@@ -304,6 +413,11 @@ function demoData() {
     { id: 21, kind: 'bug', status: 'working', note: 'Too little space between Filters and the search box', thread: [], created_at: t(1), username: 'tucker', mine: true, has_screenshot: true, media_path: 'x/1.mov', context: ctx },
     { id: 20, kind: 'bug', status: 'question', note: 'Friends list jumps', thread: [{ from: 'claude', text: 'Which list: Friends or Requests?', at: t(0.5) }], created_at: t(3), username: 'tucker', mine: true, has_screenshot: true, context: ctx },
     { id: 18, kind: 'bug', status: 'fixed', note: 'Map should merge pills when zoomed out', thread: [{ from: 'claude', text: 'Overlapping pills now merge into a count circle.', at: t(1) }], created_at: t(4), username: 'tucker', mine: true, has_screenshot: true, test_steps: ['Close the app fully and reopen it twice, so you have the fix.', 'Go to Explore and switch to Map.', 'Pinch to zoom out until you can see Manhattan and Brooklyn.', 'Tap one of the round number circles.'], test_expect: 'Overlapping pills show as one circle with a number; tapping it zooms in and it splits.', context: ctx },
+    { id: 23, kind: 'feedback', status: 'closed', friend_call: 'new', note: 'Would be cool if I could sort my To try list by how close it is', thread: [], created_at: t(0.4), username: 'jordan', has_screenshot: true, context: ctx },
+    { id: 24, kind: 'bug', status: 'closed', friend_call: 'new', note: 'New place I added doesn’t show on the map', thread: [], created_at: t(2), username: 'priya', has_screenshot: true, context: ctx },
+    { id: 25, kind: 'bug', status: 'new', friend_call: 'claude', owner_note: 'Happens to me too. Only when zoomed out.', decided_at: t(0.1), note: 'Pins vanish after adding a place', thread: [], created_at: t(5), username: 'ben', has_screenshot: false, context: ctx },
+    { id: 26, kind: 'feedback', status: 'closed', friend_call: 'not_doing', decided_at: t(1), note: 'Can you add coffee shops?', thread: [], created_at: t(30), username: 'jordan', has_screenshot: false, context: ctx },
+    { id: 27, kind: 'bug', status: 'closed', friend_call: 'known', known_of: 18, decided_at: t(1), note: 'map is a mess when zoomed out', thread: [], created_at: t(9), username: 'ben', has_screenshot: false, context: ctx },
     { id: 19, kind: 'bug', status: 'fixed', note: 'Reactions pop up in the middle of the screen', thread: [{ from: 'claude', text: 'They now pop up right above the message.', at: t(2) }], created_at: t(6), username: 'tucker', mine: true, has_screenshot: false, hidden_at: t(1), context: ctx },
   ];
 }
