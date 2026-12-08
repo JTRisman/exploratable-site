@@ -93,6 +93,9 @@
   .decided { font-size:14px; font-weight:700; line-height:1.4; }
   .known { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .known select { font:inherit; font-size:14px; padding:7px 10px; border-radius:12px; border:1.5px solid var(--line); background:#fff; max-width:100%; flex:1; min-width:0; }
+  .explain { display:flex; flex-direction:column; gap:8px; border-radius:14px; padding:10px 12px; background:var(--fill); }
+  .explain div { font-size:14px; font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
+  .explain b { display:block; font-size:12px; font-weight:900; letter-spacing:.6px; color:var(--muted); }
   .linkish { border:0; background:none; color:var(--muted); font-weight:800; font-size:13px; text-decoration:underline; padding:0; align-self:flex-start; }
   .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
 </style>
@@ -182,6 +185,15 @@ function render() {
   mountNav('bugs', email, waiting + friendNew ? { bugs: waiting + friendNew } : {});
 }
 const statusPill = (r) => `<span class="pill s-${r.status}">${STATUS[r.status] || r.status}</span>`;
+// What happened · Why · The fix (Tucker 2026-12-08), written by Claude when it fixes a report.
+// Older reports without them show Claude's last answer instead (when asked to).
+function explainBlock(r, fallback) {
+  const parts = [['WHAT HAPPENED', r.fix_what], ['WHY', r.fix_why], ['THE FIX', r.fix_change]].filter(([, t]) => t);
+  if (parts.length) return `<div class="explain">${parts.map(([l, t]) => `<div><b>${l}</b>${esc(t)}</div>`).join('')}</div>`;
+  if (!fallback) return '';
+  const last = [...(r.thread || [])].reverse().find((m) => m.from === 'claude');
+  return last ? `<div class="msg claude"><b>Claude · ${when(last.at)}</b>${esc(last.text)}</div>` : '';
+}
 // A friend's report: what they wrote · your call · screenshot with Hide.
 function friendCard(r) {
   const c = r.context || {}, app = c.app || {}, dev = c.device || {};
@@ -197,7 +209,7 @@ function friendCard(r) {
   } else {
     let what = '';
     if (r.friend_call === 'claude') {
-      what = `<div class="decided">Sent to Claude as #${r.id} on My reports · now ${statusPill(r)}</div>${r.owner_note ? `<div class="msg you"><b>Your note for Claude</b>${esc(r.owner_note)}</div>` : ''}`;
+      what = `<div class="decided">Sent to Claude as #${r.id} on My reports · now ${statusPill(r)}</div>${r.owner_note ? `<div class="msg you"><b>Your note for Claude</b>${esc(r.owner_note)}</div>` : ''}${explainBlock(r, true)}`;
     } else if (r.friend_call === 'idea') {
       what = `<div class="decided">Saved on the Ideas tab.</div><div class="calls"><button type="button" class="ghost" data-call="claude" data-id="${r.id}">Send to Claude after all</button></div>`;
     } else if (r.friend_call === 'known') {
@@ -281,7 +293,7 @@ function card(r) {
   } else if (r.status === 'working') {
     middle = '<div class="lab">HOW TO TEST</div><div class="wait">Claude is working on it. Test steps appear here once it’s fixed.</div>';
   } else {
-    middle = `<div class="lab">HOW TO TEST</div>${steps.length ? `<ol class="steps">${steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<div class="wait">No test steps for this one (fixed before they were added).</div>'}${r.test_expect ? `<div class="expect"><b>WORKING IF</b>${esc(r.test_expect)}</div>` : ''}${r.status === 'fixed' && !r.hidden_at ? reply('Still broken? Tell Claude what you see') : ''}`;
+    middle = `${explainBlock(r, false)}<div class="lab">HOW TO TEST</div>${steps.length ? `<ol class="steps">${steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<div class="wait">No test steps for this one (fixed before they were added).</div>'}${r.test_expect ? `<div class="expect"><b>WORKING IF</b>${esc(r.test_expect)}</div>` : ''}${r.status === 'fixed' && !r.hidden_at ? reply('Still broken? Tell Claude what you see') : ''}`;
   }
   const hideBtn = r.hidden_at
     ? `<button type="button" class="ghost" data-hide="${r.id}" data-on="0">Unhide</button>`
@@ -415,6 +427,7 @@ function demoData() {
     { id: 18, kind: 'bug', status: 'fixed', note: 'Map should merge pills when zoomed out', thread: [{ from: 'claude', text: 'Overlapping pills now merge into a count circle.', at: t(1) }], created_at: t(4), username: 'tucker', mine: true, has_screenshot: true, test_steps: ['Close the app fully and reopen it twice, so you have the fix.', 'Go to Explore and switch to Map.', 'Pinch to zoom out until you can see Manhattan and Brooklyn.', 'Tap one of the round number circles.'], test_expect: 'Overlapping pills show as one circle with a number; tapping it zooms in and it splits.', context: ctx },
     { id: 23, kind: 'feedback', status: 'closed', friend_call: 'new', note: 'Would be cool if I could sort my To try list by how close it is', thread: [], created_at: t(0.4), username: 'jordan', has_screenshot: true, context: ctx },
     { id: 24, kind: 'bug', status: 'closed', friend_call: 'new', note: 'New place I added doesn’t show on the map', thread: [], created_at: t(2), username: 'priya', has_screenshot: true, context: ctx },
+    { id: 28, kind: 'bug', status: 'fixed', friend_call: 'claude', owner_note: 'Claude can you look to see if you can understand what Caroline is talking about', decided_at: t(0.5), note: 'dont see dannys on 22nd that i bookmarked unless scroll again', thread: [{ from: 'claude', text: 'The zoom now leaves room for the tab bar.', at: t(0.2) }], fix_what: 'Danny’s on 22nd had no pin until she dragged the map up.', fix_why: 'The map zoomed to fit her places but ignored the tab bar, so the lowest place sat under it.', fix_change: 'The zoom now leaves room for the tab bar.', test_steps: ['Close the app fully and reopen it twice.'], test_expect: 'Every place shows a pin.', created_at: t(1), username: 'cglevenson', has_screenshot: false, context: ctx },
     { id: 25, kind: 'bug', status: 'new', friend_call: 'claude', owner_note: 'Happens to me too. Only when zoomed out.', decided_at: t(0.1), note: 'Pins vanish after adding a place', thread: [], created_at: t(5), username: 'ben', has_screenshot: false, context: ctx },
     { id: 26, kind: 'feedback', status: 'closed', friend_call: 'not_doing', decided_at: t(1), note: 'Can you add coffee shops?', thread: [], created_at: t(30), username: 'jordan', has_screenshot: false, context: ctx },
     { id: 27, kind: 'bug', status: 'closed', friend_call: 'known', known_of: 18, decided_at: t(1), note: 'map is a mess when zoomed out', thread: [], created_at: t(9), username: 'ben', has_screenshot: false, context: ctx },
