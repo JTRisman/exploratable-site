@@ -144,14 +144,23 @@ function render(f) {
   $('updated').textContent = DEMO ? 'DEMO DATA' : `People who made an account ${inPeriod()} · updated ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
   const by = Object.fromEntries(f.steps.map((s) => [s.key, s]));
   const n = (k) => Number(by[k]?.n ?? 0), nb = (k) => Number(by[k]?.n_before ?? 0);
+  // base = the people each step is counted out of (the step above; for the welcome screens only
+  // people who joined once those screens were on phones). Older pages of data had no base.
+  const idx = (k) => STEPS.findIndex((s) => s.key === k);
+  const b = (k) => Number(by[k]?.base ?? n(STEPS[idx(k) - 1]?.key));
+  const bb = (k) => Number(by[k]?.base_before ?? nb(STEPS[idx(k) - 1]?.key));
   const total = n('signed_up'), totalB = nb('signed_up');
+  const wp = Number(f.welcome_people ?? total);
+  const evDate = new Date(`${f.events_from}T12:00:00`);
+  const evFrom = evDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const evShort = evDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
   // Biggest drop: the step that loses the most people (from the step above it).
   let worst = null;
   STEPS.forEach((st, i) => {
     if (!i || st.free) return;
-    const lost = n(STEPS[i - 1].key) - n(st.key);
-    if (lost > 0 && (!worst || lost > worst.lost)) worst = { i, lost, of: n(STEPS[i - 1].key) };
+    const lost = b(st.key) - n(st.key);
+    if (lost > 0 && (!worst || lost > worst.lost)) worst = { i, lost, of: b(st.key) };
   });
 
   const share = (k) => {
@@ -165,7 +174,7 @@ function render(f) {
   };
   $('tiles').innerHTML = [
     tile(fmt(total), 'New accounts', `${esc(inPeriod())}${chgCount()}`),
-    tile(share('how_it_works'), 'Finished the welcome', `${fmt(n('how_it_works'))} of ${fmt(total)} reached the last welcome screen`),
+    tile(wp ? `${pctOf(n('how_it_works'), wp)}%` : '–', 'Finished the welcome', wp ? `${fmt(n('how_it_works'))} of ${fmt(wp)} reached the last welcome screen` : 'Nobody joined since the welcome screens shipped'),
     tile(share('first_place'), 'Saved a place', `${fmt(n('first_place'))} of ${fmt(total)}`),
     tile(share('came_back'), 'Came back', `${fmt(n('came_back'))} of ${fmt(total)} used it again on a later day`),
     worst
@@ -178,15 +187,14 @@ function render(f) {
   let html = '';
   STEPS.forEach((st, i) => {
     if (i && !st.free) {
-      const lost = n(STEPS[i - 1].key) - n(st.key);
-      if (lost > 0) html += `<div class="stop${worst && worst.i === i ? ' big' : ''}"><span>${fmt(lost)} stopped here (${pctOf(lost, n(STEPS[i - 1].key))}%)</span></div>`;
+      const lost = b(st.key) - n(st.key);
+      if (lost > 0) html += `<div class="stop${worst && worst.i === i ? ' big' : ''}"><span>${fmt(lost)} stopped here (${pctOf(lost, b(st.key))}%)</span></div>`;
     }
-    if (st.grp) html += `<div class="grp">${esc(st.grp)}</div>`;
+    if (st.grp) html += `<div class="grp">${esc(st.key === 'friends' && wp < total ? `${st.grp} · only the ${fmt(wp)} who joined from ${evShort}` : st.grp)}</div>`;
     // Steps 2–7 follow each other: % of the step above. The last three can happen in any order:
     // % of everyone who signed up.
-    const base = st.free ? 'signed_up' : i ? STEPS[i - 1].key : null;
-    const now = base ? pctOf(n(st.key), n(base)) : null;
-    const before = base ? pctOf(nb(st.key), nb(base)) : null;
+    const now = i ? pctOf(n(st.key), st.free ? total : b(st.key)) : null;
+    const before = i ? pctOf(nb(st.key), st.free ? totalB : bb(st.key)) : null;
     const width = total ? (n(st.key) / total) * 100 : 0;
     const right = i
       ? `${now == null ? '–' : `${now}%`}${before == null || now == null ? `<small>${st.free ? 'of everyone' : 'of the step above'}</small>` : changePts(now, before)}`
@@ -201,18 +209,19 @@ function render(f) {
   const when = (t) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
   $('people').innerHTML = f.people.length
     ? `<tr><th>Who</th><th>Joined (New York time)</th><th>Got to</th><th class="n">Steps</th></tr>` + f.people.map((p) => {
+      // done[] has null for steps that don't apply (welcome screens before they shipped).
       const last = p.done.lastIndexOf(true), done = p.done.filter(Boolean).length;
+      const of = p.done.filter((d) => d != null).length;
       return `<tr><td>${p.username ? `@${esc(p.username)}` : '<span class="muted">No username yet</span>'}</td>
         <td>${esc(when(p.joined_at))}</td>
-        <td>${esc(STEPS[Math.max(0, last)].short)}<div class="bar"><i style="width:${Math.round((done / STEPS.length) * 100)}%"></i></div></td>
-        <td class="n">${done} of ${STEPS.length}</td></tr>`;
+        <td>${esc(STEPS[Math.max(0, last)].short)}<div class="bar"><i style="width:${Math.round((done / of) * 100)}%"></i></div></td>
+        <td class="n">${done} of ${of}</td></tr>`;
     }).join('')
     : `<tr><td class="sub">Nobody signed up ${esc(inPeriod())}.</td></tr>`;
 
-  const evFrom = new Date(`${f.events_from}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   $('foot').innerHTML = [
     `Steps from “Signed up” to “How it works” follow each other: each % is of the step above, and the dotted lines show how many stopped. The last three can happen in any order, so each % is of everyone who signed up. Counts people who made an account ${esc(inPeriod())} (New York days), compared with ${esc(PREV[per])}; “pts” = change in percentage points. Admins and test accounts aren’t counted. The newest 50 are listed, by username only (never emails).`,
-    `The welcome-screen steps come from the usage log: they count from ${esc(evFrom)} (when the welcome screens reached phones), and the log keeps 90 days, so for “Last year” older sign-ups show as stopping there.`,
+    `The welcome screens reached phones on ${esc(evFrom)}, so the four welcome-screen steps (and “Finished the welcome”) only count people who joined from then on; earlier sign-ups are left out of those rows, and in the list their steps are out of 6, not 10. The usage log keeps 90 days.`,
     'People who joined in the last day or two haven’t had time to come back yet, so the last steps look lower for a short Period.',
   ].join('<br>');
 }
@@ -258,10 +267,12 @@ function demo(p) {
   const t = Date.now();
   return {
     period: p, from: '2026-11-10', to: '2026-12-07', events_from: '2026-12-04',
-    steps: STEPS.map((s, i) => ({ key: s.key, n: now[i], n_before: before[i] })),
+    welcome_people: now[2] - 2, welcome_people_before: before[2],
+    steps: STEPS.map((s, i) => ({ key: s.key, n: now[i], n_before: before[i], base: i === 3 ? now[2] - 2 : i ? (s.free ? now[0] : now[i - 1]) : null, base_before: i ? (s.free ? before[0] : before[i - 1]) : null })),
     people: names.map((u, i) => {
       const reach = u ? [10, 3, 7, 8, 1, 9, 10, 6, 2, 4][i] : [2, 1][i % 2];
-      return { username: u, joined_at: new Date(t - i * 9.5 * 3600e3).toISOString(), done: STEPS.map((_, j) => j < reach) };
+      const old = i >= 8; // joined before the welcome screens shipped
+      return { username: u, joined_at: new Date(t - i * 9.5 * 3600e3).toISOString(), done: STEPS.map((_, j) => (old && j >= 3 && j <= 6 ? null : j < reach)) };
     }),
   };
 }
