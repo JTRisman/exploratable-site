@@ -39,3 +39,5 @@ li { margin: 4px 0; }
 .button:hover { background: var(--green-dark); color: #fff; }
 footer { color: var(--muted); font-size: 14px; padding-bottom: 40px; border-top: 1px solid var(--line); padding-top: 16px; }
 @media (max-width: 520px) { h1 { font-size: 30px; } body { font-size: 16px; } }
+.store { display: inline-block; line-height: 0; }
+.store img { height: 50px; width: auto; }
