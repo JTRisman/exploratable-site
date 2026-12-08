@@ -1,10 +1,11 @@
 // Pind admin portal (2026-12-01): one Supabase client and one top bar for every admin
-// page (Overview, Place review, Google costs, Bug reports). Same website, so signing in on one page signs you
+// page (Overview, Funnel analytics, Place review, Google costs, Bug reports). Same website, so signing in on one page signs you
 // in on all of them (the browser keeps one session); the 6-digit code covers all pages for 12 h.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 export const PAGES = [
   { id: 'overview', href: '/admin/', label: 'Overview' },
+  { id: 'funnel', href: '/funnel/', label: 'Funnel analytics' },
   { id: 'reports', href: '/reports/', label: 'Reports' },
   { id: 'review', href: '/review/', label: 'Place review' },
   { id: 'spend', href: '/spend/', label: 'Google costs' },

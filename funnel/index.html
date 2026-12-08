@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Funnel analytics – Pind admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/portal.css">
+<!--
+  Funnel analytics (Tucker, 2026-12-07): its own admin page, built like the Overview (same top bar,
+  sign-in + 6-digit code, pinned Period, trend cards, tap-to-open bar rows). Approved mock-up:
+  https://claude.ai/artifact/4oQQig3mRCTWfrE77VzDzY — funnel board 1; "Who comes back": both
+  (bar rows on top, week-by-week table under). Data: admin_funnel(period)
+  (supabase/migrations/20261208090000_funnel_analytics.sql). Styles and chart code are copied from
+  site/admin/index.html — keep the two in step (design-system.md section AP).
+  Layout check on this Mac only: http://localhost:8765/funnel/?demo
+-->
+<style>
+  :root { --bg:#FFF7EF; --card:#fff; --text:#2B1D16; --muted:#8A776B; --line:#F1E6DB;
+          --green:#1E7F4F; --greenSoft:#E3F1E8; --red:#B42318; --redSoft:#FDECEA; --alt:#F6EEE6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Nunito, system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px)); }
+  h1 { margin:0 0 2px; font-size:28px; font-weight:900; }
+  h2 { margin:28px 0 10px; font-size:18px; font-weight:900; }
+  .sub { color:var(--muted); font-size:14px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+  .card { background:var(--card); border-radius:20px; padding:16px 18px; }
+  .hidden { display:none !important; }
+  form { display:flex; flex-direction:column; gap:10px; max-width:360px; }
+  input[type=email], input[type=password] { font:inherit; font-size:16px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:#fff; }
+  button { font:inherit; cursor:pointer; }
+  .primary { font-weight:800; font-size:16px; background:var(--green); color:#fff; border:0; border-radius:999px; padding:12px 18px; }
+  .err { color:var(--red); font-weight:700; }
+  .seg { display:flex; background:#EFE5DA; border-radius:12px; padding:3px; }
+  .seg button { border:0; background:none; font-weight:800; font-size:14px; padding:7px 14px; border-radius:9px; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:#fff; color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .grid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); }
+  .tile { background:var(--card); border-radius:18px; padding:14px 16px; display:flex; flex-direction:column; gap:2px; text-decoration:none; color:inherit; min-width:0; }
+  .tile .v { font-size:28px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .tile .k { font-weight:800; font-size:14px; }
+  .tile .h { color:var(--muted); font-size:12.5px; font-weight:600; }
+  .need { border:2px solid transparent; }
+  .need.on { border-color:#F4B8B1; background:var(--redSoft); }
+  .need.on .v { color:var(--red); }
+  .need .state { font-size:12px; font-weight:800; color:var(--green); }
+  .need.on .state { color:var(--red); }
+  a.tile:hover { outline:2px solid var(--line); }
+  .two { display:grid; gap:10px; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; padding:6px 0; }
+  td { padding:7px 0; border-top:1px solid var(--line); }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; width:70px; }
+  td .bar { height:6px; border-radius:3px; background:var(--greenSoft); margin-top:4px; overflow:hidden; }
+  td .bar i { display:block; height:100%; background:var(--green); border-radius:3px; }
+  .foot { color:var(--muted); font-size:12.5px; margin-top:22px; line-height:1.5; }
+  /* Part 7 (2026-12-03): pinned Period dropdown + Invites section (trend charts). Approved
+     mock-up: docs/mockups/part7-limits-and-funnel.html. Period solid, the one before dashed, the
+     one before that dotted; total + % change on the right (green better, red worse). */
+  :root { --seg:#EFE5DA; --bar:#2B1D16; }
+  .top.pin { position:sticky; top:var(--barH, 58px); z-index:10; background:var(--bg); margin:0 -16px; padding:12px 16px; box-shadow:0 1px 0 var(--line); }
+  .per { display:flex; align-items:center; gap:8px; font-weight:800; font-size:14px; color:var(--muted); }
+  .per select { font:inherit; font-size:16px; font-weight:800; color:var(--text); background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:9px 12px; min-height:44px; }
+  .per select:focus-visible, .step[role=button]:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+  h3 { font-size:15px; font-weight:900; margin:22px 0 8px; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; font-weight:700; color:var(--muted); margin:-2px 0 10px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .tg { display:grid; gap:10px; grid-template-columns:1fr; } /* one chart per row, full width (Tucker 2026-12-03) */
+  .tc { background:var(--card); border-radius:18px; padding:12px 14px 10px; display:grid; grid-template-columns:minmax(0,1fr) 92px; gap:2px 12px; min-width:0; }
+  .tc .t { font-weight:900; font-size:14.5px; grid-column:1; }
+  .tc .s { font-size:12px; color:var(--muted); font-weight:700; grid-column:1; }
+  .tc .plot { grid-column:1; grid-row:3; position:relative; height:140px; margin-top:6px; }
+  .plot .axnum { font:700 11px Nunito, system-ui, sans-serif; fill:var(--muted); font-variant-numeric:tabular-nums; }
+  .plot .ptnum { font:800 11px Nunito, system-ui, sans-serif; fill:var(--text); paint-order:stroke; stroke:#fff; stroke-width:3px; stroke-linejoin:round; }
+  .plot svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .tc .side { grid-column:2; grid-row:1/4; display:flex; flex-direction:column; align-items:flex-end; justify-content:center; text-align:right; gap:3px; }
+  .tc .big { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.1; white-space:nowrap; }
+  .tc .vs { font-size:11px; color:var(--muted); font-weight:700; }
+  .chg { font-weight:900; font-size:14px; border-radius:999px; padding:3px 8px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .chg.up { background:var(--greenSoft); color:var(--green); } .chg.dn { background:var(--redSoft); color:var(--red); } .chg.eq { background:var(--seg); color:var(--muted); }
+  .ttip { position:absolute; top:-6px; pointer-events:none; background:var(--bar); color:#fff; font-size:12px; font-weight:700; padding:6px 9px; border-radius:9px; white-space:nowrap; transform:translate(-50%, -100%); z-index:2; line-height:1.4; }
+  .ttip b { font-weight:900; }
+  .funnel { display:grid; gap:8px; }
+  .step { display:grid; grid-template-columns:minmax(0,190px) minmax(0,1fr) 70px; gap:12px; align-items:center; }
+  .step[role=button] { cursor:pointer; border-radius:12px; padding:4px 6px; margin:0 -6px; }
+  .step[role=button]:hover { background:var(--bg); }
+  .step .lab b { display:block; font-weight:900; font-size:15px; } .step .lab span { font-size:12.5px; color:var(--muted); font-weight:700; }
+  .chev { display:inline-block; width:16px; height:16px; color:var(--muted); vertical-align:-2px; margin-right:2px; transition:transform .15s; }
+  .chev.open { transform:rotate(90deg); }
+  .track { height:34px; border-radius:10px; background:var(--greenSoft); position:relative; }
+  .track i { position:absolute; inset:0 auto 0 0; background:var(--green); border-radius:10px; display:flex; align-items:center; justify-content:flex-end; padding-right:8px; color:#fff; font-weight:900; font-style:normal; font-size:14px; white-space:nowrap; min-width:46px; }
+  .track.rt { background:var(--redSoft); } .track.rt i { background:var(--red); }
+  .step .pc { font-weight:900; font-variant-numeric:tabular-nums; text-align:right; font-size:14px; }
+  .step .pc small { display:block; color:var(--muted); font-weight:800; font-size:11.5px; }
+  .g { color:var(--green); } .r { color:var(--red); }
+  .stepx { display:grid; grid-template-columns:minmax(0,190px) minmax(0,1fr) 70px; gap:12px; align-items:center; margin:-2px 0 8px; }
+  .stepx .vs { font-size:11.5px; color:var(--muted); font-weight:700; padding-left:16px; }
+  .stepx .plot { position:relative; height:130px; }
+  .stepx .pc { text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+  .stepx .pc small { font-size:11px; color:var(--muted); font-weight:700; }
+  @media (max-width:600px) { .step { grid-template-columns:1fr 60px; } .step .track { grid-column:1/-1; grid-row:2; } .stepx { grid-template-columns:1fr; } .stepx .pc { align-items:flex-start; flex-direction:row; } }
+  .spark { display:block; width:100%; min-width:110px; height:30px; }
+  #top td:first-child, #top th:first-child { width:120px; white-space:nowrap; }
+  #top td:nth-child(2) { padding-right:18px; }
+  .scrollx { overflow-x:auto; }
+  .nohist { font-size:12px; color:var(--muted); font-weight:700; }
+</style>
+<style>
+  .grp { font-size:12px; font-weight:900; color:var(--muted); margin:10px 0 -2px; }
+  .grp:first-child { margin-top:0; }
+  #weeks td.c { border-radius:8px; }
+  #weeks td.soon { color:var(--muted); font-weight:700; }
+  #weeks td, #weeks th { padding-left:6px; padding-right:6px; }
+  .key { display:flex; gap:6px; align-items:center; font-size:12px; color:var(--muted); font-weight:700; margin-top:10px; flex-wrap:wrap; }
+  .key i { width:22px; height:14px; border-radius:4px; display:inline-block; }
+</style>
+</head>
+<body>
+<header id="portal-nav"></header>
+<main>
+  <section id="mfa" class="card hidden"></section>
+  <section id="signin" class="card hidden">
+    <h1 style="font-size:24px">Pind admin</h1>
+    <p class="sub">Sign in with your Pind email and password (admins only). You stay signed in on this browser, on every admin page.</p>
+    <form id="form">
+      <input id="email" type="email" autocomplete="username" placeholder="Email" required>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+      <button class="primary" type="submit">Sign in</button>
+      <div id="formErr" class="err"></div>
+    </form>
+  </section>
+
+  <section id="dash" class="hidden">
+    <div class="top pin">
+      <div><h1>Funnel analytics</h1><div class="sub" id="updated"></div></div>
+      <label class="per"><span>Period</span><select id="per">
+        <option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="365">Last year</option>
+      </select></label>
+    </div>
+    <div id="err" class="err"></div>
+
+    <h2>New people</h2>
+    <div class="legend" id="legend"></div>
+    <div class="tg" id="g-top"></div>
+    <h3>From first open to regular</h3>
+    <div class="card"><div class="funnel" id="funnel"></div>
+      <p class="foot" style="margin-top:12px">Each % is of the step before; ▲▼ compares with the period before in points. Tap a step to open or close its trend chart. “Opened the app” and “Tapped sign up” count phones (before there's an account); the rest count people. The first-week rows count people by the day they made their account, so the newest days are still filling in.</p></div>
+
+    <h2>Who comes back</h2>
+    <div class="card"><div class="funnel" id="back"></div>
+      <p class="foot" style="margin-top:12px">Of the people who made an account in this period and have had long enough. “Too early to tell” = nobody in this period has had that long yet: pick a longer Period, or see the table below. Tap a row to open its trend chart.</p></div>
+    <h3>By week joined</h3>
+    <div class="card"><div class="scrollx"><table id="weeks" style="min-width:420px"></table></div>
+      <div class="key">Darker green = more came back <i style="background:color-mix(in srgb, var(--green) 12%, transparent)"></i><i style="background:color-mix(in srgb, var(--green) 35%, transparent)"></i><i style="background:color-mix(in srgb, var(--green) 60%, transparent)"></i> · “–” = too early to tell</div></div>
+    <p class="foot" id="histnote"></p>
+    <p class="foot">Counted from the app's own usage records (new from Dec 2026: app opens before sign-in, sign-up taps and steps) plus accounts, saved places and friendships. Never what people type, their location or notes. Days are New York days. “Came back” = used the app on that day or in that week (days 7–13 = week 2, 28–34 = week 5, 84–90 = week 13).</p>
+  </section>
+</main>
+<script src="../spend/config.js"></script>
+<script src="../shared/captcha.js"></script>
+<script type="module">
+import { mountNav, portalClient } from '../shared/portal.js';
+import { adminCodeStep } from '../shared/admin-code.js';
+const sb = portalClient();
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+const DEMO = location.hostname === 'localhost' && location.search.includes('demo');
+let per = 28, inv = null, email = '';
+const OPEN = new Set();
+
+// ---------------- copied from site/admin/index.html (Overview) ----------------
+const ink = 'var(--green)';
+const PREV = { 7: 'previous 7 days', 28: 'previous 28 days', 365: 'year before' };
+const NAMES = { 7: ['Last 7 days', '7 days before', '7 days before that'], 28: ['Last 28 days', '28 days before', '28 days before that'], 365: ['Last 12 months', 'Year before', '2 years before'] };
+const sum = (a) => a.reduce((x, y) => x + (y ?? 0), 0);
+const known = (a) => a.some((v) => v != null);
+const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
+// [this period, the one before, the one before that] for a metric (missing metric = all null)
+function sets(key) {
+  const v = inv.series[key] ?? Array(3 * inv.points).fill(null), n = inv.points;
+  return [v.slice(2 * n), v.slice(n, 2 * n), v.slice(0, n)];
+}
+const ratioSets = (a, b) => { const A = sets(a), B = sets(b); return A.map((x, k) => x.map((v, i) => (v == null || !B[k][i] ? null : v / B[k][i]))); };
+function pointDate(i, k) {
+  const d = new Date(`${inv.first_day}T12:00:00`);
+  d.setDate(d.getDate() + ((2 - k) * inv.points + i) * (inv.weekly ? 7 : 1));
+  return d;
+}
+function pointLabel(i, k) {
+  const d = pointDate(i, k);
+  const f = (x) => x.toLocaleDateString('en-US', { weekday: inv.period === 7 ? 'short' : undefined, month: 'short', day: 'numeric' });
+  return inv.weekly ? `Week of ${f(d)}` : f(d);
+}
+function chgPill(c, lowerIsBetter) {
+  if (c == null) return '<span class="chg eq">–</span>';
+  const good = lowerIsBetter ? c < 0 : c > 0;
+  return `<span class="chg ${c === 0 ? 'eq' : good ? 'up' : 'dn'}">${c > 0 ? '▲' : c < 0 ? '▼' : '='} ${Math.abs(c)}%</span>`;
+}
+// Numbers on the line (Tucker 2026-12-03): on the current period only (solid line). Every day when
+// there's room (7 days), otherwise each peak and valley plus the first and last day; 7 and 28 days, never a year. Flat runs count once, and a
+// label too close to the one before is skipped so 28 days stays readable.
+const LABEL_PAD = 16;
+function turningPoints(a, x, minGap) {
+  const pts = [];
+  for (let i = 0; i < a.length; i++) {
+    const v = a[i]; if (v == null) continue;
+    if (i > 0 && a[i - 1] === v) continue; // middle of a flat run
+    let j = i; while (j + 1 < a.length && a[j + 1] === v) j++;
+    const prev = i > 0 ? a[i - 1] : null, next = j + 1 < a.length ? a[j + 1] : null;
+    const kind = prev == null || next == null ? (prev == null ? (next == null || v >= next ? 'hi' : 'lo') : (v >= prev ? 'hi' : 'lo'))
+      : v > prev && v > next ? 'hi' : v < prev && v < next ? 'lo' : null;
+    if (kind) pts.push({ i: prev == null || next == null ? (next == null ? j : i) : Math.round((i + j) / 2), v, kind });
+  }
+  const out = [];
+  for (const q of pts) { const last = out[out.length - 1]; if (!last || x(q.i) - x(last.i) >= minGap || q.i === a.length - 1) { if (last && x(q.i) - x(last.i) < minGap) out.pop(); out.push(q); } }
+  return out;
+}
+// Date axis under every chart (Tucker 2026-12-03): a small tick for each day (each week for a
+// year) and MM/DD under the ticks, as many as fit (always the last one).
+const AXIS = 20;
+function geom(W, H, S, labels) {
+  const all = S.flat().filter((v) => v != null), max = Math.max(1e-9, ...all, 0) || 1, n = S[0].length;
+  const padT = labels ? LABEL_PAD : 4, padB = (labels ? LABEL_PAD : 4) + AXIS;
+  const x = (i) => (n === 1 ? W / 2 : (i / (n - 1)) * (W - 12) + 6), y = (v) => padT + (H - padT - padB) * (1 - v / max);
+  return { max, n, padT, padB, x, y };
+}
+function axisSvg(W, H, g) {
+  const base = g.y(0), dx = g.n > 1 ? g.x(1) - g.x(0) : W, step = Math.max(1, Math.ceil(34 / dx));
+  const mmdd = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  let out = '';
+  for (let i = 0; i < g.n; i++) {
+    const lab = (g.n - 1 - i) % step === 0, xi = g.x(i).toFixed(1);
+    out += `<line x1="${xi}" x2="${xi}" y1="${base.toFixed(1)}" y2="${(base + (lab ? 5 : 3)).toFixed(1)}" stroke="var(--muted)" stroke-opacity="${lab ? 0.8 : 0.45}"/>`;
+    if (lab) out += `<text x="${xi}" y="${H - 3}" text-anchor="middle" class="axnum">${mmdd(pointDate(i, 0))}</text>`;
+  }
+  return out;
+}
+function lineSvg(W, H, S, fmtV, labels) {
+  const g = geom(W, H, S, labels), { n, padT, padB, x, y } = g;
+  const path = (a) => a.map((v, i) => (v == null ? '' : `${i && a[i - 1] != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join('');
+  const st = [['', 2.25, 1], ['6 4', 1.75, 0.75], ['2 3', 1.25, 0.55]];
+  // Every day when the days are far enough apart (7 days; Tucker 2026-12-03), else peaks and valleys.
+  const everyDay = n > 1 && x(1) - x(0) >= 26;
+  const pts = !labels ? [] : everyDay
+    ? S[0].map((v, i) => v == null ? null : { i, v, kind: (S[0][i - 1] ?? -Infinity) > v && (S[0][i + 1] ?? -Infinity) > v ? 'lo' : 'hi' }).filter(Boolean)
+    : turningPoints(S[0], x, 24);
+  const nums = pts.map((q) => {
+    const tx = Math.min(W - 2, Math.max(2, x(q.i))), anchor = q.i === 0 ? 'start' : q.i === n - 1 ? 'end' : 'middle';
+    return `<text x="${tx.toFixed(1)}" y="${(q.kind === 'hi' ? y(q.v) - 6 : y(q.v) + 14).toFixed(1)}" text-anchor="${anchor}" class="ptnum">${esc(fmtV(q.v))}</text>`;
+  }).join('');
+  return `<line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" stroke="var(--line)"/>${axisSvg(W, H, g)}<line x1="0" x2="${W}" y1="${padT}" y2="${padT}" stroke="var(--line)"/>`
+    + S.map((a, k) => `<path d="${path(a)}" fill="none" stroke="${ink}" stroke-width="${st[k][1]}" stroke-dasharray="${st[k][0]}" stroke-opacity="${st[k][2]}" stroke-linecap="round" stroke-linejoin="round"/>`).reverse().join('')
+    + nums
+    + `<line class="xh" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/><circle class="dot" r="4" fill="${ink}" stroke="#fff" stroke-width="2" visibility="hidden"/>`;
+}
+const PLOTS = new Map(); // plot id → { S, fmt }
+function plotDiv(id, label) { return `<div class="plot" data-id="${esc(id)}"><svg role="img" aria-label="${esc(label)} trend"></svg><div class="ttip hidden"></div></div>`; }
+function plotAll() {
+  document.querySelectorAll('#dash .plot').forEach((el) => {
+    const p = PLOTS.get(el.dataset.id), svg = el.querySelector('svg');
+    const W = el.clientWidth, H = el.clientHeight; if (!p || !W) return;
+    const labels = per !== 365;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = lineSvg(W, H, p.S, p.fmt, labels);
+    const tip = el.querySelector('.ttip'), xh = svg.querySelector('.xh'), dot = svg.querySelector('.dot'), n = p.S[0].length;
+    const g = geom(W, H, p.S, labels);
+    el.onmousemove = (e) => {
+      const r = el.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left - 6) / (W - 12)) * (n - 1)))), x = g.x(i);
+      xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible');
+      if (p.S[0][i] != null) { dot.setAttribute('cx', x); dot.setAttribute('cy', g.y(p.S[0][i])); dot.setAttribute('visibility', 'visible'); } else dot.setAttribute('visibility', 'hidden');
+      tip.innerHTML = `<b>${esc(pointLabel(i, 0))}</b><br>${NAMES[per].map((nm, k) => `${esc(nm)}: <b>${p.S[k][i] == null ? '–' : p.fmt(p.S[k][i])}</b>`).join('<br>')}`;
+      tip.style.left = `${Math.min(W - 70, Math.max(70, x))}px`; tip.classList.remove('hidden');
+    };
+    el.onmouseleave = () => { tip.classList.add('hidden'); xh.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); };
+  });
+}
+// A trend card: title, line chart, big number + change on the right.
+function card(id, t, sub, S, tot, fmtV, lowerIsBetter) {
+  PLOTS.set(id, { S, fmt: fmtV });
+  const c = tot[0] == null || tot[1] == null ? null : pct(tot[0], tot[1]);
+  return `<div class="tc"><div class="t">${esc(t)}</div><div class="s">${esc(sub)}</div>
+    ${plotDiv(id, t)}
+    <div class="side"><span class="big">${tot[0] == null ? '–' : fmtV(tot[0])}</span>${chgPill(c, lowerIsBetter)}<span class="vs">${known(S[1]) ? `vs ${esc(PREV[per])}` : 'Not enough history yet'}</span></div></div>`;
+}
+// ---------------- end of the copy ----------------
+
+// Bar rows, like the Overview's (design rule AP6), plus: group labels, "% of everyone who joined"
+// rows for Who comes back, and "Too early to tell" when nobody has had long enough.
+const chev = (open) => `<svg class="chev${open ? ' open' : ''}" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const pts = (a, b) => (a == null || b == null ? null : a - b);
+const ptsText = (d) => `${d > 0 ? '▲ ' : d < 0 ? '▼ ' : '= '}${d ? `${Math.abs(d)} ${Math.abs(d) === 1 ? 'pt' : 'pts'}` : ''}`;
+function stepHtml(m, open, bar, right, rt) {
+  return `${m.grp ? `<div class="grp">${esc(m.grp)}</div>` : ''}<div class="step" role="button" tabindex="0" aria-expanded="${open}" data-f="${esc(m.key)}"><div class="lab"><b>${chev(open)}${esc(m.t)}</b><span>${esc(m.s)}</span></div>
+    <div class="track${rt ? ' rt' : ''}">${bar}</div><div class="pc">${right}</div></div>`;
+}
+function openChart(key, S, fmtV, t) {
+  PLOTS.set(key, { S, fmt: fmtV });
+  return `<div class="stepx"><div class="vs">Each ${per === 365 ? 'week' : 'day'}: ${esc(NAMES[per][0].toLowerCase())} solid, the period before dashed, the one before that dotted</div>
+    ${plotDiv(key, t)}<div class="pc"></div></div>`;
+}
+// Funnel: counts; the % is of the step before (Overview "From invite to regular").
+function funnelRows(list) {
+  const T = list.map((m) => sets(m.key).map((a) => (known(a) ? sum(a) : null)));
+  return list.map((m, i) => {
+    const open = OPEN.has(m.key), S = sets(m.key);
+    let right;
+    if (T[i][0] == null) right = '–<small>Not enough history yet</small>';
+    else if (m.of && !sum(sets(m.of)[0])) right = '–<small>Too early to tell</small>';
+    else if (i === 0) { const c = T[i][1] == null ? null : pct(T[i][0], T[i][1]); right = `<span class="${c > 0 ? 'g' : c < 0 ? 'r' : ''}">${c == null ? '–' : `${c > 0 ? '▲' : c < 0 ? '▼' : '='} ${Math.abs(c)}%`}</span><small>vs before</small>`; }
+    else {
+      const conv = T[i - 1][0] ? Math.round((T[i][0] / T[i - 1][0]) * 100) : null;
+      const was = T[i - 1][1] && T[i][1] != null ? Math.round((T[i][1] / T[i - 1][1]) * 100) : null;
+      const d = pts(conv, was);
+      right = `${conv == null ? '–' : `${conv}%`}<small class="${d > 0 ? 'g' : d < 0 ? 'r' : ''}">${d == null ? 'of the step before' : ptsText(d)}</small>`;
+    }
+    const width = T[0][0] ? ((T[i][0] ?? 0) / T[0][0]) * 100 : 0;
+    let html = stepHtml(m, open, `<i style="width:${Math.max(8, Math.round(width))}%">${T[i][0] == null ? '–' : fmt(T[i][0])}</i>`, right);
+    if (open) html += openChart(m.key, S, (v) => fmt(v), m.t);
+    return html;
+  }).join('');
+}
+// Who comes back: share of everyone who joined (and has had long enough), not of the row above.
+function backRows(list) {
+  return list.map((m) => {
+    const open = OPEN.has(m.key), N = sets(`${m.key}_n`), D = sets(`${m.key}_of`);
+    const share = (k) => (known(D[k]) && sum(D[k]) ? Math.round((sum(N[k]) / sum(D[k])) * 100) : null);
+    const now = share(0), d = pts(now, share(1));
+    const right = !known(D[0]) ? '–<small>Not enough history yet</small>' : now == null ? '–<small>Too early to tell</small>'
+      : `<span class="${d > 0 ? 'g' : d < 0 ? 'r' : ''}">${d == null ? '–' : ptsText(d)}</span><small>vs before</small>`;
+    let html = stepHtml(m, open, now == null ? '' : `<i style="width:${Math.max(8, now)}%">${now}%</i>`, right);
+    if (open) html += openChart(m.key, N.map((a, k) => a.map((v, i) => (v == null || !D[k][i] ? null : (v / D[k][i]) * 100))), (v) => `${Math.round(v)}%`, m.t);
+    return html;
+  }).join('');
+}
+function weeksTable(w) {
+  if (!w.length) return '<tr><td class="sub">Nobody has made an account in these weeks yet.</td></tr>';
+  const cell = (v) => (v == null ? '<td class="n soon">–</td>' : `<td class="n c" style="background:color-mix(in srgb, var(--green) ${Math.round(Number(v) * 0.6)}%, transparent)">${Number(v)}%</td>`);
+  const day = (s) => new Date(`${s}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return '<tr><th>Joined week of</th><th class="n">People</th><th class="n">Day 1</th><th class="n">Week 2</th><th class="n">Week 5</th><th class="n">Week 13</th></tr>'
+    + w.map((r) => `<tr><td>${esc(day(r.week))}</td><td class="n">${fmt(r.people)}</td>${cell(r.d1)}${cell(r.w2)}${cell(r.w5)}${cell(r.w13)}</tr>`).join('');
+}
+
+function render() {
+  PLOTS.clear();
+  mountNav('funnel', email);
+  $('updated').textContent = DEMO ? 'DEMO DATA' : `Updated ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  $('legend').innerHTML = NAMES[per].map((nm, k) => `<span><svg width="26" height="8"><line x1="1" x2="25" y1="4" y2="4" stroke="${ink}" stroke-width="${[2.25, 1.75, 1.25][k]}" stroke-dasharray="${['', '6 4', '2 3'][k]}" stroke-opacity="${[1, 0.75, 0.55][k]}" stroke-linecap="round"/></svg>${esc(nm)}</span>`).join('') + `<span>· Right: total and change vs ${esc(PREV[per])} (green = better, red = worse)</span>`;
+  const tot = (S) => S.map((a) => (known(a) ? sum(a) : null));
+  const each = per === 365 ? 'each week' : 'each day';
+  const rate = (n, d) => { const N = sets(n), D = sets(d); return [N.map((a, k) => a.map((v, i) => (v == null || !D[k][i] ? null : (v / D[k][i]) * 100))), [0, 1, 2].map((k) => (known(D[k]) && sum(D[k]) ? (sum(N[k]) / sum(D[k])) * 100 : null))]; };
+  const [doneS, doneT] = rate('step_done', 'accounts');
+  const [w2S, w2T] = rate('r_w2_n', 'r_w2_of');
+  const pctF = (v) => `${Math.round(v)}%`;
+  $('g-top').innerHTML =
+    card('t-open', 'New phones', `Phones opening Pind for the first time, ${each}`, sets('first_open'), tot(sets('first_open')), (v) => fmt(Math.round(v))) +
+    card('t-acc', 'New accounts', `Accounts made ${each}`, sets('accounts'), tot(sets('accounts')), (v) => fmt(Math.round(v))) +
+    card('t-done', 'Finished sign-up', 'Of new accounts, reached Places at the end of sign-up', doneS, doneT, pctF) +
+    card('t-w2', 'Came back in week 2', 'Of new accounts, used the app on days 7–13', w2S, w2T, pctF);
+  $('funnel').innerHTML = funnelRows([
+    { grp: 'Getting in', key: 'first_open', t: 'Opened the app', s: 'Phones opening Pind for the first time' },
+    { key: 'signup_tapped', t: 'Tapped sign up', s: 'Email, Apple or Google (phones)' },
+    { key: 'accounts', t: 'Made an account', s: 'Email confirmed or Apple/Google done' },
+    { key: 'username', t: 'Chose a username', s: 'Profile saved' },
+    { grp: 'Sign-up steps', key: 'step_friends', t: 'Friends step', s: 'Invite friends' },
+    { key: 'step_phone', t: 'Phone step', s: 'Add phone number (or skip)' },
+    { key: 'step_places', t: 'Start your list', s: 'Pick a few places (or skip)' },
+    { key: 'step_how', t: 'How it works', s: 'Last sign-up screen' },
+    { key: 'step_done', t: 'Finished sign-up', s: 'Reached Places' },
+    { grp: 'First week', key: 'saved_7', t: 'Saved a place', s: 'In their first 7 days' },
+    { key: 'friend_7', t: 'Had a friend', s: 'In their first 7 days' },
+    { key: 'r_w2_n', of: 'r_w2_of', t: 'Came back in week 2', s: 'Used the app on days 7–13' },
+  ]);
+  $('back').innerHTML = backRows([
+    { key: 'r_d1', t: 'Came back the next day', s: 'Day 1' },
+    { key: 'r_w2', t: 'Came back in week 2', s: 'Days 7–13' },
+    { key: 'r_w5', t: 'Came back in week 5', s: 'Days 28–34' },
+    { key: 'r_w13', t: 'Came back in week 13', s: 'Days 84–90' },
+  ]);
+  $('weeks').innerHTML = weeksTable(inv.weeks);
+  const long = (s) => new Date(`${s}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  $('histnote').textContent = [
+    inv.events_from ? `Sign-up steps are counted from ${long(inv.events_from)}.` : 'Sign-up steps start once the app update that records them reaches phones.',
+    inv.activity_from ? `“Came back” is counted from ${long(inv.activity_from)}.` : '',
+    'Older periods (dashed and dotted lines) fill in over time.',
+  ].filter(Boolean).join(' ');
+  plotAll();
+}
+
+async function load() {
+  $('err').textContent = '';
+  if (DEMO) { inv = demoFunnel(per); return render(); }
+  const { data, error } = await sb.rpc('admin_funnel', { p_period: per });
+  if (error) { $('err').textContent = error.message; return; }
+  inv = data; render();
+}
+$('per').addEventListener('change', (e) => { per = Number(e.target.value); load(); });
+const setBarH = () => document.documentElement.style.setProperty('--barH', `${document.querySelector('.portal-bar')?.offsetHeight ?? 58}px`);
+new ResizeObserver(setBarH).observe($('portal-nav'));
+document.querySelectorAll('.funnel').forEach((f) => {
+  const toggle = (el) => { const id = el.dataset.f; OPEN.has(id) ? OPEN.delete(id) : OPEN.add(id); render(); document.querySelector(`.step[data-f="${CSS.escape(id)}"]`)?.focus(); };
+  f.addEventListener('click', (e) => { const el = e.target.closest('.step'); if (el) toggle(el); });
+  f.addEventListener('keydown', (e) => { const el = e.target.closest('.step'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(el); } });
+});
+new ResizeObserver(() => { if (inv) plotAll(); }).observe($('dash'));
+
+async function start() {
+  mountNav('funnel', null);
+  if (DEMO) { $('dash').classList.remove('hidden'); setBarH(); email = 'demo@example.com'; return load(); }
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) { $('signin').classList.remove('hidden'); return; }
+  email = s.session.user.email;
+  mountNav('funnel', email);
+  const ok = await adminCodeStep(sb, $('mfa'));
+  $('dash').classList.remove('hidden');
+  setBarH();
+  if (!ok) { $('err').textContent = 'This account isn’t a Pind admin.'; return; }
+  await load();
+}
+$('form').onsubmit = async (e) => {
+  e.preventDefault(); $('formErr').textContent = '';
+  let captchaToken;
+  try { captchaToken = await window.getCaptchaToken(); } catch (err) { console.warn(err); }
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value, options: { captchaToken } });
+  if (error) { $('formErr').textContent = error.message; return; }
+  $('signin').classList.add('hidden'); start();
+};
+
+function demoFunnel(p) {
+  const n = p === 365 ? 52 : p, wk = p === 365 ? 7 : 1, N = 3 * n;
+  let seed = p + 3;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const mk = (base, grow) => Array.from({ length: N }, (_, i) => Math.round(base * wk * Math.pow(1 + grow, i / n - 2) * (0.7 + rnd() * 0.6)));
+  const keep = (arr, ratio) => arr.map((v) => Math.round(v * ratio * (0.85 + rnd() * 0.3)));
+  const open = mk(9, 0.18), tap = keep(open, 0.63), acc = keep(tap, 0.88), user = keep(acc, 0.95);
+  const fr = keep(user, 0.97), ph = keep(fr, 0.91), pl = keep(ph, 0.93), hw = keep(pl, 0.95), dn = keep(hw, 0.98);
+  const recent = (days) => Array.from({ length: N }, (_, i) => (N - 1 - i) * wk >= days);
+  const of = (days) => acc.map((v, i) => (recent(days)[i] ? v : 0));
+  const back = (o, r) => o.map((v) => Math.round(v * r * (0.8 + rnd() * 0.4)));
+  const d1 = of(1), w2 = of(14), w5 = of(35), w13 = of(91);
+  const first = new Date(); first.setDate(first.getDate() - (N * wk - 1));
+  const monday = new Date(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const weeks = Array.from({ length: p === 365 ? 20 : 8 }, (_, i) => {
+    const d = new Date(monday); d.setDate(d.getDate() - 7 * i);
+    const age = 7 * i; const v = (lim, base) => (age > lim ? Math.round(base + rnd() * 10) : null);
+    return { week: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, people: 20 + Math.round(rnd() * 16), d1: v(1, 34), w2: v(13, 30), w5: v(34, 22), w13: v(90, 15) };
+  });
+  return { period: p, weekly: p === 365, points: n, first_day: first.toISOString().slice(0, 10), events_from: '2026-12-08', activity_from: '2026-09-09', weeks,
+    series: { first_open: open, signup_tapped: tap, accounts: acc, username: user, step_friends: fr, step_phone: ph, step_places: pl, step_how: hw, step_done: dn,
+      saved_7: keep(dn, 0.77), friend_7: keep(dn, 0.45), r_d1_of: d1, r_d1_n: back(d1, 0.4), r_w2_of: w2, r_w2_n: back(w2, 0.36), r_w5_of: w5, r_w5_n: back(w5, 0.26), r_w13_of: w13, r_w13_n: back(w13, 0.17) } };
+}
+start();
+</script>
+</body>
+</html>
